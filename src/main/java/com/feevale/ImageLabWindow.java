@@ -12,12 +12,17 @@
 package com.feevale;
 
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.BorderLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Image;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
@@ -27,27 +32,50 @@ import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.KeyStroke;
+import javax.swing.border.CompoundBorder;
 
 import com.feevale.ui.GradientPanel;
 import com.feevale.ui.ImagePanel;
 
 public class ImageLabWindow extends JFrame {
-    // Cor padrão de fundo da barra superior da janela
-    private static final Color WINDOW_BAR_BACKGROUND_COLOR = Color.BLACK;
-    // Cor padrão do texto da barra superior da janela
+    // Altura/Largura padrão da janela
+    private static final int WINDOW_HEIGHT = 1200;
+    private static final int WINDOW_WIDTH = 700;
+    // Altura/Largura padrão da miniatura do histórico
+    private static final int THUMB_HEIGHT = 90;
+    private static final int THUMB_WIDTH = 120;
+    // Margem para as miniaturas do histórico
+    private static final int THUMB_MARGIN = 5;
+    // Margem para os painéis de imagem e histórico
+    private static final int PANEL_MARGIN = 15;
+    // Raio de arredondamento dos cantos dos painéis de imagem
+    private static final int IMAGE_PANEL_RADIUS = 20;
+
+    // Cores padrão para degradê
+    private static final Color DEGRADE_1_COLOR = new Color(64, 64, 64);
+    private static final Color DEGRADE_2_COLOR = new Color(32, 32, 32);
+    // Cor padrão de texto
+    private static final Color FOREGROUND_COLOR = Color.WHITE;
+    // Cores padrão para a barra superior da janela
     private static final Color WINDOW_BAR_FOREGROUND_COLOR = Color.WHITE;
-    // Cor 1 para o degradê
-    private static final Color DEGRADE_COLOR_1 = Color.GRAY;
-    // Cor 2 para o degradê
-    private static final Color DEGRADE_COLOR_2 = Color.DARK_GRAY;
+    private static final Color WINDOW_BAR_BACKGROUND_COLOR = Color.BLACK;
+    // Cor padrão de fundo do painel de histórico
+    private static final Color HISTORY_BACKGROUND_COLOR = new Color(40, 40, 40);
+    // Cores padrão para as bordas das miniaturas do histórico
+    private static final Color THUMB_EXITED_COLOR = Color.GRAY;
+    private static final Color THUMB_ENTERED_COLOR = Color.WHITE;
+
+    // Lista de itens de menu que dependem da existência de uma imagem
+    private List<JMenuItem> imageDependentItems = new ArrayList<>();
+
+    // Funções de manipulação de imagens
+    private ImageLabFunctions imageLabFunctions;
 
     // Painéis principais
     private JPanel originalImagePanel;
     private JPanel transformedImagePanel;
     private JPanel historyPanel;
-
-    // Funções de manipulação de imagens
-    private ImageLabFunctions imageLabFunctions;
 
     // Imagem original
     private BufferedImage originalImage;
@@ -64,59 +92,47 @@ public class ImageLabWindow extends JFrame {
     /***********************************************************************************************
      * Criação e configuração da janela
      ***********************************************************************************************/
-    // Exibe a janela de manipulação de imagens
+    /**
+     * Cria, configura e exibe a janela de manipulação de imagens
+     */
     public void showImageLabWindow() {
-        // Configura a janela
         configureWindow();
-        // Cria a barra superior da janela
         createWindowTopBar();
-        // Cria o painel com nomes dos autores
         createAuthorsPanel();
-        // Cria o painel das imagens
         createImagePanel();
-        // Cria a barra inferior com histórico de imagens
         createHistoryPanel();
-        // Torna a janela visível
         setVisible(true);
     }
 
-    // Configura a janela
+    /**
+     * Configura propriedades principais da janela
+     */
     private void configureWindow() {
-        // Define o comportamento de encerrar o programa ao fechar a janela
         setDefaultCloseOperation(ImageLabWindow.EXIT_ON_CLOSE);
-        // Define o título da janela
         setTitle("ImageLab - Processamento Digital de Imagens");
-        // Indica que a janela é redimensionável
         setResizable(true);
-        // Define um tamanho para a janela
-        setSize(1200, 700);
-        // Centraliza a janela na tela
+        pack();
+        setMinimumSize(new Dimension(WINDOW_HEIGHT, WINDOW_WIDTH));
         setLocationRelativeTo(null);
-        // Define o painel principal da janela
-        setContentPane(new GradientPanel(DEGRADE_COLOR_1, DEGRADE_COLOR_2));
-        // Indica como os componentes serão organizados dentro da janela
+        setContentPane(new GradientPanel(DEGRADE_1_COLOR, DEGRADE_2_COLOR));
         setLayout(new BorderLayout());
     }
 
-    // Cria a barra superior da janela
+    /**
+     * Cria e configura a barra superior, adicionando todos os menus disponíveis
+     */
     private void createWindowTopBar() {
-        // Cria a barra de menu superior
         JMenuBar menuBar = createMenuBar();
-        // Cria o menu 1 - Arquivo
-        createMenu1(menuBar);
-        // Cria o menu 2 - Transformações Geométricas
-        createMenu2(menuBar);
-        // Cria o menu 3 - Filtros
-        createMenu3(menuBar);
-        // Cria o menu 4 - Morfologia Matemática
-        createMenu4(menuBar);
-        // Cria o menu 5 - Extração de Características
-        createMenu5(menuBar);
+        createFileMenu(menuBar);
+        createGeometricTransformationsMenu(menuBar);
+        createFiltersMenu(menuBar);
+        createMathematicalMorphologyMenu(menuBar);
+        createFeatureExtractionMenu(menuBar);
+        updateMenuState(false);
     }
 
     // Cria a barra de menu superior
     private JMenuBar createMenuBar() {
-        // Cria a barra de menu superior
         JMenuBar menuBar = new JMenuBar();
         menuBar.setForeground(WINDOW_BAR_FOREGROUND_COLOR);
         menuBar.setBackground(WINDOW_BAR_BACKGROUND_COLOR);
@@ -124,72 +140,85 @@ public class ImageLabWindow extends JFrame {
         return menuBar;
     }
 
-    // Cria o menu 1 - Arquivo
-    private void createMenu1(JMenuBar menuBar) {
-        // Cria o menu 1
-        JMenu menuFile = new JMenu("1-Arquivo");
-        menuFile.setForeground(WINDOW_BAR_FOREGROUND_COLOR);
-        menuFile.setBackground(WINDOW_BAR_BACKGROUND_COLOR);
-        menuFile.setMnemonic(KeyEvent.VK_1);
-        menuBar.add(menuFile);
+    /**
+     * Cria o menu "Arquivo" com as operações:
+     * abrir, salvar, informações e encerramento da aplicação.
+     */
+    private void createFileMenu(JMenuBar menuBar) {
+        JMenu fileMenu = new JMenu("Arquivo");
+        fileMenu.setForeground(WINDOW_BAR_FOREGROUND_COLOR);
+        fileMenu.setBackground(WINDOW_BAR_BACKGROUND_COLOR);
+        fileMenu.setMnemonic(KeyEvent.VK_A);
+        menuBar.add(fileMenu);
 
-        // Cria o submenu (item) 1 do menu 1
-        JMenuItem itemOpen = new JMenuItem("1-Abrir imagem");
-        itemOpen.setMnemonic(KeyEvent.VK_1);
-        menuFile.add(itemOpen);
-        // Cria o submenu (item) 2 do menu 1
-        JMenuItem itemSave = new JMenuItem("2-Salvar imagem");
-        itemSave.setMnemonic(KeyEvent.VK_2);
-        menuFile.add(itemSave);
-        // Cria o submenu (item) 3 do menu 1
-        JMenuItem itemAbout = new JMenuItem("3-Sobre");
-        itemAbout.setMnemonic(KeyEvent.VK_3);
-        menuFile.addSeparator();
-        menuFile.add(itemAbout);
-        // Cria o submenu (item) 4 do menu 1
-        JMenuItem itemExit = new JMenuItem("4-Sair");
-        itemExit.setMnemonic(KeyEvent.VK_4);
-        menuFile.addSeparator();
-        menuFile.add(itemExit);
+        JMenuItem itemOpen = new JMenuItem("Abrir imagem");
+        JMenuItem itemSave = new JMenuItem("Salvar imagem");
+        JMenuItem itemAbout = new JMenuItem("Sobre");
+        JMenuItem itemExit = new JMenuItem("Sair");
 
-        // Define as ações para cada item do menu 1
+        itemOpen.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_O, KeyEvent.CTRL_DOWN_MASK));
+        itemSave.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, KeyEvent.CTRL_DOWN_MASK));
+        itemExit.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_Q, KeyEvent.CTRL_DOWN_MASK));
+
+        fileMenu.add(itemOpen);
+        fileMenu.add(itemSave);
+        fileMenu.addSeparator();
+        fileMenu.add(itemAbout);
+        fileMenu.addSeparator();
+        fileMenu.add(itemExit);
+
+        configureFileMenuActions(itemOpen, itemSave, itemAbout, itemExit);
+    }
+
+    private void configureFileMenuActions(
+            JMenuItem itemOpen,
+            JMenuItem itemSave,
+            JMenuItem itemAbout,
+            JMenuItem itemExit) {
         itemOpen.addActionListener(e -> setOriginalImage(imageLabFunctions.openImage()));
         itemSave.addActionListener(e -> imageLabFunctions.saveImage(transformedImage));
         itemAbout.addActionListener(e -> imageLabFunctions.about(originalImage));
         itemExit.addActionListener(e -> System.exit(0));
     }
 
-    // Cria o menu 2 - Transformações Geométricas
-    private void createMenu2(JMenuBar menuBar) {
-        // Cria o menu 2
-        JMenu menuGeometric = new JMenu("2-Transformações Geométricas");
-        menuGeometric.setForeground(WINDOW_BAR_FOREGROUND_COLOR);
-        menuGeometric.setBackground(WINDOW_BAR_BACKGROUND_COLOR);
-        menuGeometric.setMnemonic(KeyEvent.VK_2);
-        menuBar.add(menuGeometric);
+    /**
+     * Cria o menu "Transformações Geométricas" com as operações:
+     * transladar, rotacionar, espelhar, aumentar e diminuir a imagem
+     */
+    private void createGeometricTransformationsMenu(JMenuBar menuBar) {
+        JMenu geometricTransformationsMenu = new JMenu("Transformações Geométricas");
+        geometricTransformationsMenu.setForeground(WINDOW_BAR_FOREGROUND_COLOR);
+        geometricTransformationsMenu.setBackground(WINDOW_BAR_BACKGROUND_COLOR);
+        geometricTransformationsMenu.setMnemonic(KeyEvent.VK_T);
+        menuBar.add(geometricTransformationsMenu);
 
-        // Cria o submenu (item) 1 do menu 2
-        JMenuItem itemTranslate = new JMenuItem("1-Transladar");
-        itemTranslate.setMnemonic(KeyEvent.VK_1);
-        menuGeometric.add(itemTranslate);
-        // Cria o submenu (item) 2 do menu 2
-        JMenuItem itemRotate = new JMenuItem("2-Rotacionar");
-        itemRotate.setMnemonic(KeyEvent.VK_2);
-        menuGeometric.add(itemRotate);
-        // Cria o submenu (item) 3 do menu 2
-        JMenuItem itemMirror = new JMenuItem("3-Espelhar");
-        itemMirror.setMnemonic(KeyEvent.VK_3);
-        menuGeometric.add(itemMirror);
-        // Cria o submenu (item) 4 do menu 2
-        JMenuItem itemEnlarge = new JMenuItem("4-Aumentar");
-        itemEnlarge.setMnemonic(KeyEvent.VK_4);
-        menuGeometric.add(itemEnlarge);
-        // Cria o submenu (item) 5 do menu 2
-        JMenuItem itemReduce = new JMenuItem("5-Diminuir");
-        itemReduce.setMnemonic(KeyEvent.VK_5);
-        menuGeometric.add(itemReduce);
+        JMenuItem itemTranslate = new JMenuItem("Transladar");
+        JMenuItem itemRotate = new JMenuItem("Rotacionar");
+        JMenuItem itemMirror = new JMenuItem("Espelhar");
+        JMenuItem itemEnlarge = new JMenuItem("Aumentar");
+        JMenuItem itemReduce = new JMenuItem("Diminuir");
 
-        // Define as ações para cada item do menu 2
+        imageDependentItems.add(itemTranslate);
+        imageDependentItems.add(itemRotate);
+        imageDependentItems.add(itemMirror);
+        imageDependentItems.add(itemEnlarge);
+        imageDependentItems.add(itemReduce);
+
+        geometricTransformationsMenu.add(itemTranslate);
+        geometricTransformationsMenu.add(itemRotate);
+        geometricTransformationsMenu.add(itemMirror);
+        geometricTransformationsMenu.add(itemEnlarge);
+        geometricTransformationsMenu.add(itemReduce);
+
+        configureGeometricTransformationsMenuActions(itemTranslate, itemRotate, itemMirror, itemEnlarge, itemReduce);
+    }
+
+    private void configureGeometricTransformationsMenuActions(
+            JMenuItem itemTranslate,
+            JMenuItem itemRotate,
+            JMenuItem itemMirror,
+            JMenuItem itemEnlarge,
+            JMenuItem itemReduce) {
         itemTranslate.addActionListener(e -> setTransformedImage(imageLabFunctions.translate(transformedImage)));
         itemRotate.addActionListener(e -> setTransformedImage(imageLabFunctions.rotate(transformedImage)));
         itemMirror.addActionListener(e -> setTransformedImage(imageLabFunctions.mirror(transformedImage)));
@@ -197,70 +226,84 @@ public class ImageLabWindow extends JFrame {
         itemReduce.addActionListener(e -> setTransformedImage(imageLabFunctions.reduce(transformedImage)));
     }
 
-    // Cria o menu 3 - Filtros
-    private void createMenu3(JMenuBar menuBar) {
-        // Cria o menu 3
-        JMenu menuFilters = new JMenu("3-Filtros");
-        menuFilters.setForeground(WINDOW_BAR_FOREGROUND_COLOR);
-        menuFilters.setBackground(WINDOW_BAR_BACKGROUND_COLOR);
-        menuFilters.setMnemonic(KeyEvent.VK_3);
-        menuBar.add(menuFilters);
+    /**
+     * Cria o menu "Filtros" com as operações:
+     * grayscale, passa baixa, passa alta e threshold
+     */
+    private void createFiltersMenu(JMenuBar menuBar) {
+        JMenu filtersMenu = new JMenu("Filtros");
+        filtersMenu.setForeground(WINDOW_BAR_FOREGROUND_COLOR);
+        filtersMenu.setBackground(WINDOW_BAR_BACKGROUND_COLOR);
+        filtersMenu.setMnemonic(KeyEvent.VK_F);
+        menuBar.add(filtersMenu);
 
-        // Cria o submenu (item) 1 do menu 3
-        JMenuItem itemGrayscale = new JMenuItem("1-Grayscale");
-        itemGrayscale.setMnemonic(KeyEvent.VK_1);
-        menuFilters.add(itemGrayscale);
-        // Cria o submenu (item) 2 do menu 3
-        JMenuItem itemPassLow = new JMenuItem("2-Passa Baixa");
-        itemPassLow.setMnemonic(KeyEvent.VK_2);
-        menuFilters.add(itemPassLow);
-        // Cria o submenu (item) 3 do menu 3
-        JMenuItem itemPassHigh = new JMenuItem("3-Passa Alta");
-        itemPassHigh.setMnemonic(KeyEvent.VK_3);
-        menuFilters.add(itemPassHigh);
-        // Cria o submenu (item) 4 do menu 3
-        JMenuItem itemThreshold = new JMenuItem("4-Threshold");
-        itemThreshold.setMnemonic(KeyEvent.VK_4);
-        menuFilters.add(itemThreshold);
+        JMenuItem itemGrayscale = new JMenuItem("Grayscale");
+        JMenuItem itemPassLow = new JMenuItem("Passa Baixa");
+        JMenuItem itemPassHigh = new JMenuItem("Passa Alta");
+        JMenuItem itemThreshold = new JMenuItem("Threshold");
 
-        // Define as ações para cada item do menu 3
+        imageDependentItems.add(itemGrayscale);
+        imageDependentItems.add(itemPassLow);
+        imageDependentItems.add(itemPassHigh);
+        imageDependentItems.add(itemThreshold);
+
+        filtersMenu.add(itemGrayscale);
+        filtersMenu.add(itemPassLow);
+        filtersMenu.add(itemPassHigh);
+        filtersMenu.add(itemThreshold);
+
+        configureFiltersMenuActions(itemGrayscale, itemPassLow, itemPassHigh, itemThreshold);
+    }
+
+    private void configureFiltersMenuActions(
+            JMenuItem itemGrayscale,
+            JMenuItem itemPassLow,
+            JMenuItem itemPassHigh,
+            JMenuItem itemThreshold) {
         itemGrayscale.addActionListener(e -> setTransformedImage(imageLabFunctions.grayscale(transformedImage)));
         itemPassLow.addActionListener(e -> setTransformedImage(imageLabFunctions.lowPass(transformedImage)));
         itemPassHigh.addActionListener(e -> setTransformedImage(imageLabFunctions.highPass(transformedImage)));
         itemThreshold.addActionListener(e -> setTransformedImage(imageLabFunctions.threshold(transformedImage)));
     }
 
-    // Cria o menu 4 - Morfologia Matemática
-    private void createMenu4(JMenuBar menuBar) {
-        // Cria o menu 4
-        JMenu menuMathematicalMorphology = new JMenu("4-Morfologia Matemática");
-        menuMathematicalMorphology.setForeground(WINDOW_BAR_FOREGROUND_COLOR);
-        menuMathematicalMorphology.setBackground(WINDOW_BAR_BACKGROUND_COLOR);
-        menuMathematicalMorphology.setMnemonic(KeyEvent.VK_4);
-        menuBar.add(menuMathematicalMorphology);
+    /**
+     * Cria o menu "Morfologia Matemática" com as operações:
+     * dilatação, erosão, abertura, fechamento e afinamento
+     */
+    private void createMathematicalMorphologyMenu(JMenuBar menuBar) {
+        JMenu mathematicalMorphologyMenu = new JMenu("Morfologia Matemática");
+        mathematicalMorphologyMenu.setForeground(WINDOW_BAR_FOREGROUND_COLOR);
+        mathematicalMorphologyMenu.setBackground(WINDOW_BAR_BACKGROUND_COLOR);
+        mathematicalMorphologyMenu.setMnemonic(KeyEvent.VK_M);
+        menuBar.add(mathematicalMorphologyMenu);
 
-        // Cria o submenu (item) 1 do menu 4
-        JMenuItem itemDilation = new JMenuItem("1-Dilatação");
-        itemDilation.setMnemonic(KeyEvent.VK_1);
-        menuMathematicalMorphology.add(itemDilation);
-        // Cria o submenu (item) 2 do menu 4
-        JMenuItem itemErosion = new JMenuItem("2-Erosão");
-        itemErosion.setMnemonic(KeyEvent.VK_2);
-        menuMathematicalMorphology.add(itemErosion);
-        // Cria o submenu (item) 3 do menu 4
-        JMenuItem itemOpening = new JMenuItem("3-Abertura");
-        itemOpening.setMnemonic(KeyEvent.VK_3);
-        menuMathematicalMorphology.add(itemOpening);
-        // Cria o submenu (item) 4 do menu 4
-        JMenuItem itemClosing = new JMenuItem("4-Fechamento");
-        itemClosing.setMnemonic(KeyEvent.VK_4);
-        menuMathematicalMorphology.add(itemClosing);
-        // Cria o submenu (item) 5 do menu 4
-        JMenuItem itemThinning = new JMenuItem("5-Afinamento");
-        itemThinning.setMnemonic(KeyEvent.VK_5);
-        menuMathematicalMorphology.add(itemThinning);
+        JMenuItem itemDilation = new JMenuItem("Dilatação");
+        JMenuItem itemErosion = new JMenuItem("Erosão");
+        JMenuItem itemOpening = new JMenuItem("Abertura");
+        JMenuItem itemClosing = new JMenuItem("Fechamento");
+        JMenuItem itemThinning = new JMenuItem("Afinamento");
 
-        // Define as ações para cada item do menu 4
+        imageDependentItems.add(itemDilation);
+        imageDependentItems.add(itemErosion);
+        imageDependentItems.add(itemOpening);
+        imageDependentItems.add(itemClosing);
+        imageDependentItems.add(itemThinning);
+
+        mathematicalMorphologyMenu.add(itemDilation);
+        mathematicalMorphologyMenu.add(itemErosion);
+        mathematicalMorphologyMenu.add(itemOpening);
+        mathematicalMorphologyMenu.add(itemClosing);
+        mathematicalMorphologyMenu.add(itemThinning);
+
+        configureMathematicalMorphologyMenuActions(itemDilation, itemErosion, itemOpening, itemClosing, itemThinning);
+    }
+
+    private void configureMathematicalMorphologyMenuActions(
+            JMenuItem itemDilation,
+            JMenuItem itemErosion,
+            JMenuItem itemOpening,
+            JMenuItem itemClosing,
+            JMenuItem itemThinning) {
         itemDilation.addActionListener(e -> setTransformedImage(imageLabFunctions.dilation(transformedImage)));
         itemErosion.addActionListener(e -> setTransformedImage(imageLabFunctions.erosion(transformedImage)));
         itemOpening.addActionListener(e -> setTransformedImage(imageLabFunctions.opening(transformedImage)));
@@ -268,70 +311,60 @@ public class ImageLabWindow extends JFrame {
         itemThinning.addActionListener(e -> setTransformedImage(imageLabFunctions.thinning(transformedImage)));
     }
 
-    // Cria o menu 5 - Extração de Características
-    private void createMenu5(JMenuBar menuBar) {
-        // Cria o menu 5
-        JMenu menuFeatureExtraction = new JMenu("5-Extração de Características");
-        menuFeatureExtraction.setForeground(WINDOW_BAR_FOREGROUND_COLOR);
-        menuFeatureExtraction.setBackground(WINDOW_BAR_BACKGROUND_COLOR);
-        menuFeatureExtraction.setMnemonic(KeyEvent.VK_5);
-        menuBar.add(menuFeatureExtraction);
+    /**
+     * Cria o menu "Extração de Características" com as operações:
+     * desafio
+     */
+    private void createFeatureExtractionMenu(JMenuBar menuBar) {
+        JMenu featureExtractionMenu = new JMenu("Extração de Características");
+        featureExtractionMenu.setForeground(WINDOW_BAR_FOREGROUND_COLOR);
+        featureExtractionMenu.setBackground(WINDOW_BAR_BACKGROUND_COLOR);
+        featureExtractionMenu.setMnemonic(KeyEvent.VK_E);
+        menuBar.add(featureExtractionMenu);
 
-        // Cria o submenu (item) 1 do menu 5
-        JMenuItem itemChallenge = new JMenuItem("1-Desafio");
-        itemChallenge.setMnemonic(KeyEvent.VK_1);
-        menuFeatureExtraction.add(itemChallenge);
+        JMenuItem itemChallenge = new JMenuItem("Desafio");
 
-        // Define as ações para cada item do menu 5
+        imageDependentItems.add(itemChallenge);
+
+        featureExtractionMenu.add(itemChallenge);
+
         itemChallenge.addActionListener(e -> setTransformedImage(imageLabFunctions.challenge(transformedImage)));
     }
 
     // Cria o painel com nomes dos autores
     private void createAuthorsPanel() {
-        // Cria o painel para os autores
-        JPanel authorsPanel = new GradientPanel(DEGRADE_COLOR_2, DEGRADE_COLOR_1);
-
-        // Cria o rótulo com os nomes dos autores
-        JLabel lblAuthors = new JLabel("Autor: Eduardo Lorscheiter (0401876)");
-        lblAuthors.setFont(new Font("SansSerif", Font.BOLD, 14));
-        lblAuthors.setForeground(Color.WHITE);
-
-        // Adiciona o rótulo ao painel dos autores e o painel à janela
-        authorsPanel.add(lblAuthors);
+        JPanel authorsPanel = new GradientPanel(DEGRADE_2_COLOR, DEGRADE_1_COLOR);
+        authorsPanel.add(createStyledLabel("Autor: Eduardo Lorscheiter (0401876)", 14));
         add(authorsPanel, BorderLayout.NORTH);
     }
 
     // Cria o painel das imagens
     private void createImagePanel() {
-        // Define o raio de arredondamento dos cantos dos painéis de imagem
-        final int IMAGE_PANEL_RADIUS = 20;
-
         // Container que vai conter os painéis de imagem original e transformada
         JPanel containerImagePanel = new JPanel(new GridLayout(1, 2, 10, 0));
         containerImagePanel.setOpaque(false);
-        containerImagePanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        containerImagePanel
+                .setBorder(BorderFactory.createEmptyBorder(PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN));
 
         // Cria e adiciona os dois painéis principais no container
         originalImagePanel = new ImagePanel("Imagem Original", IMAGE_PANEL_RADIUS);
         transformedImagePanel = new ImagePanel("Imagem Transformada", IMAGE_PANEL_RADIUS);
         containerImagePanel.add(originalImagePanel);
         containerImagePanel.add(transformedImagePanel);
-
-        // Adiciona ao frame principal
         add(containerImagePanel, BorderLayout.CENTER);
     }
 
     // Cria a barra inferior com histórico de imagens
     private void createHistoryPanel() {
+        // Cria o painel de histórico
         historyPanel = new JPanel();
         historyPanel.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
-        historyPanel.setBackground(new Color(40, 40, 40));
+        historyPanel.setBackground(HISTORY_BACKGROUND_COLOR);
 
         javax.swing.JScrollPane scrollPane = new javax.swing.JScrollPane(historyPanel);
         scrollPane.setHorizontalScrollBarPolicy(javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS);
         scrollPane.setVerticalScrollBarPolicy(javax.swing.JScrollPane.VERTICAL_SCROLLBAR_NEVER);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
-
+        scrollPane.setBorder(BorderFactory.createEmptyBorder(PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN));
         add(scrollPane, BorderLayout.SOUTH);
     }
 
@@ -353,6 +386,9 @@ public class ImageLabWindow extends JFrame {
         setImagePanel(image, originalImagePanel);
         // Atualiza o painel da imagem transformada com a nova imagem carregada
         setTransformedImage(image);
+
+        // Habilita os itens de menu que dependem da existência de uma imagem
+        updateMenuState(true);
     }
 
     // Limpa a área de trabalho, removendo as imagens e o histórico
@@ -375,6 +411,13 @@ public class ImageLabWindow extends JFrame {
         historyPanel.removeAll();
         historyPanel.revalidate();
         historyPanel.repaint();
+    }
+
+    // Habilita/Desabilita os itens de menu que dependem da existência de uma imagem
+    private void updateMenuState(boolean enabled) {
+        for (JMenuItem item : imageDependentItems) {
+            item.setEnabled(enabled);
+        }
     }
 
     // Atualiza o painel da imagem transformada com a nova imagem carregada
@@ -408,20 +451,62 @@ public class ImageLabWindow extends JFrame {
 
         // Se já existe alguma imagem no histórico
         if (historyPanel.getComponentCount() > 0) {
-            JLabel arrow = new JLabel("  ➜  ");
-            arrow.setForeground(Color.WHITE);
-            arrow.setFont(new Font("SansSerif", Font.BOLD, 18));
-            historyPanel.add(arrow);
+            historyPanel.add(createStyledLabel("  ➜  ", 18));
         }
 
-        Image scaledImage = image.getScaledInstance(120, 90, java.awt.Image.SCALE_SMOOTH);
+        // Cria a miniatura da imagem para exibir no histórico
+        Image scaledImage = image.getScaledInstance(THUMB_WIDTH, THUMB_HEIGHT, java.awt.Image.SCALE_SMOOTH);
         JLabel thumbnail = new JLabel(new ImageIcon(scaledImage));
-
-        thumbnail.setBorder(BorderFactory.createLineBorder(Color.GRAY, 1));
+        thumbnail.setBorder(createThumbBorder(THUMB_EXITED_COLOR));
         thumbnail.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        thumbnail.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                thumbnail.setBorder(createThumbBorder(THUMB_ENTERED_COLOR));
+            }
 
+            @Override
+            public void mouseExited(MouseEvent e) {
+                thumbnail.setBorder(createThumbBorder(THUMB_EXITED_COLOR));
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                setTransformedImage(image);
+            }
+        });
+
+        // Adiciona a miniatura ao histórico
         historyPanel.add(thumbnail);
         historyPanel.revalidate();
         historyPanel.repaint();
+    }
+
+    /**
+     * Cria um CompoundBorder para as miniaturas do histórico,
+     * combinando uma borda de linha com uma borda vazia para criar uma margem
+     * interna
+     * 
+     * @param color Cor da borda de linha
+     * @return CompoundBorder combinando a borda de linha e a borda vazia
+     */
+    private CompoundBorder createThumbBorder(Color color) {
+        return BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(color, 1),
+                BorderFactory.createEmptyBorder(THUMB_MARGIN, THUMB_MARGIN, THUMB_MARGIN, THUMB_MARGIN));
+    }
+
+    /**
+     * Retorna um JLabel estilizado com o texto e tamanho de fonte especificados
+     * 
+     * @param text     Texto a ser exibido no JLabel
+     * @param fontSize Tamanho da fonte do texto
+     * @return JLabel estilizado com o texto e tamanho de fonte especificados
+     */
+    private JLabel createStyledLabel(String text, int fontSize) {
+        JLabel label = new JLabel(text);
+        label.setFont(new Font("SansSerif", Font.BOLD, fontSize));
+        label.setForeground(FOREGROUND_COLOR);
+        return label;
     }
 }
