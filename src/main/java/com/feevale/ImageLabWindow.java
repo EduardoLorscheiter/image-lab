@@ -3,7 +3,7 @@
 **  @file    ImageLabWindow.java
 **  @author  Eduardo Lorscheiter
 **  @class   Processamento Digital de Imagens
-**  @date    Fevereiro/2026
+**  @date    Fevereiro/2026 a Junho/2026
 **  @version 1.0
 **  @brief   Trabalho 1 - Sistema de Processamento Digital de Imagens
 **===========================================================================
@@ -12,8 +12,10 @@
 package com.feevale;
 
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.BorderLayout;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Image;
@@ -32,6 +34,7 @@ import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
 import javax.swing.border.CompoundBorder;
 
@@ -40,8 +43,8 @@ import com.feevale.ui.ImagePanel;
 
 public class ImageLabWindow extends JFrame {
     // Altura/Largura padrão da janela
-    private static final int WINDOW_HEIGHT = 1200;
-    private static final int WINDOW_WIDTH = 700;
+    private static final int WINDOW_HEIGHT = 1400;
+    private static final int WINDOW_WIDTH = 800;
     // Altura/Largura padrão da miniatura do histórico
     private static final int THUMB_HEIGHT = 90;
     private static final int THUMB_WIDTH = 120;
@@ -68,6 +71,11 @@ public class ImageLabWindow extends JFrame {
 
     // Lista de itens de menu que dependem da existência de uma imagem
     private List<JMenuItem> imageDependentItems = new ArrayList<>();
+    // Lista com as imagens do histórico
+    private List<HistoryItem> historyImages = new ArrayList<>();
+
+    // Índice da imagem atual no histórico
+    private int historyIndex = -1;
 
     // Funções de manipulação de imagens
     private ImageLabFunctions imageLabFunctions;
@@ -82,7 +90,9 @@ public class ImageLabWindow extends JFrame {
     // Imagem transformada
     private BufferedImage transformedImage;
 
-    // Método construtor
+    /**
+     * Construtor da janela
+     */
     public ImageLabWindow() {
         this.imageLabFunctions = new ImageLabFunctions(ImageLabWindow.this);
         this.originalImage = null;
@@ -93,7 +103,7 @@ public class ImageLabWindow extends JFrame {
      * Criação e configuração da janela
      ***********************************************************************************************/
     /**
-     * Cria, configura e exibe a janela de manipulação de imagens
+     * Cria, configura e exibe a janela
      */
     public void showImageLabWindow() {
         configureWindow();
@@ -105,7 +115,7 @@ public class ImageLabWindow extends JFrame {
     }
 
     /**
-     * Configura propriedades principais da janela
+     * Configura propriedades principais
      */
     private void configureWindow() {
         setDefaultCloseOperation(ImageLabWindow.EXIT_ON_CLOSE);
@@ -131,7 +141,11 @@ public class ImageLabWindow extends JFrame {
         updateMenuState(false);
     }
 
-    // Cria a barra de menu superior
+    /**
+     * Cria a barra de menu superior, configurando as cores e adicionando-a à janela
+     * 
+     * @return Referência para a barra de menu criada
+     */
     private JMenuBar createMenuBar() {
         JMenuBar menuBar = new JMenuBar();
         menuBar.setForeground(WINDOW_BAR_FOREGROUND_COLOR);
@@ -142,7 +156,9 @@ public class ImageLabWindow extends JFrame {
 
     /**
      * Cria o menu "Arquivo" com as operações:
-     * abrir, salvar, informações e encerramento da aplicação.
+     * "Abrir", "Salvar", "Sobre" e "Sair"
+     * 
+     * @param menuBar Referência para a barra de menu
      */
     private void createFileMenu(JMenuBar menuBar) {
         JMenu fileMenu = new JMenu("Arquivo");
@@ -153,6 +169,7 @@ public class ImageLabWindow extends JFrame {
 
         JMenuItem itemOpen = new JMenuItem("Abrir imagem");
         JMenuItem itemSave = new JMenuItem("Salvar imagem");
+        JMenuItem itemReset = new JMenuItem("Resetar imagem");
         JMenuItem itemAbout = new JMenuItem("Sobre");
         JMenuItem itemExit = new JMenuItem("Sair");
 
@@ -160,30 +177,34 @@ public class ImageLabWindow extends JFrame {
         itemSave.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, KeyEvent.CTRL_DOWN_MASK));
         itemExit.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_Q, KeyEvent.CTRL_DOWN_MASK));
 
+        imageDependentItems.add(itemReset);
+        imageDependentItems.add(itemAbout);
+
         fileMenu.add(itemOpen);
         fileMenu.add(itemSave);
+        fileMenu.add(itemReset);
         fileMenu.addSeparator();
         fileMenu.add(itemAbout);
         fileMenu.addSeparator();
         fileMenu.add(itemExit);
 
-        configureFileMenuActions(itemOpen, itemSave, itemAbout, itemExit);
-    }
-
-    private void configureFileMenuActions(
-            JMenuItem itemOpen,
-            JMenuItem itemSave,
-            JMenuItem itemAbout,
-            JMenuItem itemExit) {
-        itemOpen.addActionListener(e -> setOriginalImage(imageLabFunctions.openImage()));
-        itemSave.addActionListener(e -> imageLabFunctions.saveImage(transformedImage));
-        itemAbout.addActionListener(e -> imageLabFunctions.about(originalImage));
-        itemExit.addActionListener(e -> System.exit(0));
+        itemOpen.addActionListener(
+                e -> updateImageLabWindow(imageLabFunctions.openImage()));
+        itemSave.addActionListener(
+                e -> imageLabFunctions.saveImage(transformedImage));
+        itemReset.addActionListener(
+                e -> resetWorkspace());
+        itemAbout.addActionListener(
+                e -> imageLabFunctions.about(originalImage));
+        itemExit.addActionListener(
+                e -> System.exit(0));
     }
 
     /**
      * Cria o menu "Transformações Geométricas" com as operações:
-     * transladar, rotacionar, espelhar, aumentar e diminuir a imagem
+     * "Transladar", "Rotacionar", "Espelhar", "Aumentar" e "Diminuir"
+     * 
+     * @param menuBar Referência para a barra de menu
      */
     private void createGeometricTransformationsMenu(JMenuBar menuBar) {
         JMenu geometricTransformationsMenu = new JMenu("Transformações Geométricas");
@@ -210,25 +231,23 @@ public class ImageLabWindow extends JFrame {
         geometricTransformationsMenu.add(itemEnlarge);
         geometricTransformationsMenu.add(itemReduce);
 
-        configureGeometricTransformationsMenuActions(itemTranslate, itemRotate, itemMirror, itemEnlarge, itemReduce);
-    }
-
-    private void configureGeometricTransformationsMenuActions(
-            JMenuItem itemTranslate,
-            JMenuItem itemRotate,
-            JMenuItem itemMirror,
-            JMenuItem itemEnlarge,
-            JMenuItem itemReduce) {
-        itemTranslate.addActionListener(e -> setTransformedImage(imageLabFunctions.translate(transformedImage)));
-        itemRotate.addActionListener(e -> setTransformedImage(imageLabFunctions.rotate(transformedImage)));
-        itemMirror.addActionListener(e -> setTransformedImage(imageLabFunctions.mirror(transformedImage)));
-        itemEnlarge.addActionListener(e -> setTransformedImage(imageLabFunctions.enlarge(transformedImage)));
-        itemReduce.addActionListener(e -> setTransformedImage(imageLabFunctions.reduce(transformedImage)));
+        itemTranslate.addActionListener(
+                e -> applyOperation(imageLabFunctions.translate(transformedImage), itemTranslate.getText()));
+        itemRotate.addActionListener(
+                e -> applyOperation(imageLabFunctions.rotate(transformedImage), itemRotate.getText()));
+        itemMirror.addActionListener(
+                e -> applyOperation(imageLabFunctions.mirror(transformedImage), itemMirror.getText()));
+        itemEnlarge.addActionListener(
+                e -> applyOperation(imageLabFunctions.enlarge(transformedImage), itemEnlarge.getText()));
+        itemReduce.addActionListener(
+                e -> applyOperation(imageLabFunctions.reduce(transformedImage), itemReduce.getText()));
     }
 
     /**
      * Cria o menu "Filtros" com as operações:
-     * grayscale, passa baixa, passa alta e threshold
+     * "Grayscale", "Passa Baixa", "Passa Alta" e "Threshold"
+     * 
+     * @param menuBar Referência para a barra de menu
      */
     private void createFiltersMenu(JMenuBar menuBar) {
         JMenu filtersMenu = new JMenu("Filtros");
@@ -252,23 +271,21 @@ public class ImageLabWindow extends JFrame {
         filtersMenu.add(itemPassHigh);
         filtersMenu.add(itemThreshold);
 
-        configureFiltersMenuActions(itemGrayscale, itemPassLow, itemPassHigh, itemThreshold);
-    }
-
-    private void configureFiltersMenuActions(
-            JMenuItem itemGrayscale,
-            JMenuItem itemPassLow,
-            JMenuItem itemPassHigh,
-            JMenuItem itemThreshold) {
-        itemGrayscale.addActionListener(e -> setTransformedImage(imageLabFunctions.grayscale(transformedImage)));
-        itemPassLow.addActionListener(e -> setTransformedImage(imageLabFunctions.lowPass(transformedImage)));
-        itemPassHigh.addActionListener(e -> setTransformedImage(imageLabFunctions.highPass(transformedImage)));
-        itemThreshold.addActionListener(e -> setTransformedImage(imageLabFunctions.threshold(transformedImage)));
+        itemGrayscale.addActionListener(
+                e -> applyOperation(imageLabFunctions.grayscale(transformedImage), itemGrayscale.getText()));
+        itemPassLow.addActionListener(
+                e -> applyOperation(imageLabFunctions.lowPass(transformedImage), itemPassLow.getText()));
+        itemPassHigh.addActionListener(
+                e -> applyOperation(imageLabFunctions.highPass(transformedImage), itemPassHigh.getText()));
+        itemThreshold.addActionListener(
+                e -> applyOperation(imageLabFunctions.threshold(transformedImage), itemThreshold.getText()));
     }
 
     /**
      * Cria o menu "Morfologia Matemática" com as operações:
-     * dilatação, erosão, abertura, fechamento e afinamento
+     * "Dilatação", "Erosão", "Abertura", "Fechamento" e "Afinamento"
+     * 
+     * @param menuBar Referência para a barra de menu
      */
     private void createMathematicalMorphologyMenu(JMenuBar menuBar) {
         JMenu mathematicalMorphologyMenu = new JMenu("Morfologia Matemática");
@@ -295,25 +312,23 @@ public class ImageLabWindow extends JFrame {
         mathematicalMorphologyMenu.add(itemClosing);
         mathematicalMorphologyMenu.add(itemThinning);
 
-        configureMathematicalMorphologyMenuActions(itemDilation, itemErosion, itemOpening, itemClosing, itemThinning);
-    }
-
-    private void configureMathematicalMorphologyMenuActions(
-            JMenuItem itemDilation,
-            JMenuItem itemErosion,
-            JMenuItem itemOpening,
-            JMenuItem itemClosing,
-            JMenuItem itemThinning) {
-        itemDilation.addActionListener(e -> setTransformedImage(imageLabFunctions.dilation(transformedImage)));
-        itemErosion.addActionListener(e -> setTransformedImage(imageLabFunctions.erosion(transformedImage)));
-        itemOpening.addActionListener(e -> setTransformedImage(imageLabFunctions.opening(transformedImage)));
-        itemClosing.addActionListener(e -> setTransformedImage(imageLabFunctions.closing(transformedImage)));
-        itemThinning.addActionListener(e -> setTransformedImage(imageLabFunctions.thinning(transformedImage)));
+        itemDilation.addActionListener(
+                e -> applyOperation(imageLabFunctions.dilation(transformedImage), itemDilation.getText()));
+        itemErosion.addActionListener(
+                e -> applyOperation(imageLabFunctions.erosion(transformedImage), itemErosion.getText()));
+        itemOpening.addActionListener(
+                e -> applyOperation(imageLabFunctions.opening(transformedImage), itemOpening.getText()));
+        itemClosing.addActionListener(
+                e -> applyOperation(imageLabFunctions.closing(transformedImage), itemClosing.getText()));
+        itemThinning.addActionListener(
+                e -> applyOperation(imageLabFunctions.thinning(transformedImage), itemThinning.getText()));
     }
 
     /**
      * Cria o menu "Extração de Características" com as operações:
-     * desafio
+     * "Desafio"
+     * 
+     * @param menuBar Referência para a barra de menu
      */
     private void createFeatureExtractionMenu(JMenuBar menuBar) {
         JMenu featureExtractionMenu = new JMenu("Extração de Características");
@@ -328,25 +343,28 @@ public class ImageLabWindow extends JFrame {
 
         featureExtractionMenu.add(itemChallenge);
 
-        itemChallenge.addActionListener(e -> setTransformedImage(imageLabFunctions.challenge(transformedImage)));
+        itemChallenge.addActionListener(
+                e -> applyOperation(imageLabFunctions.challenge(transformedImage), itemChallenge.getText()));
     }
 
-    // Cria o painel com nomes dos autores
+    /**
+     * Cria o painel com nomes dos autores
+     */
     private void createAuthorsPanel() {
         JPanel authorsPanel = new GradientPanel(DEGRADE_2_COLOR, DEGRADE_1_COLOR);
         authorsPanel.add(createStyledLabel("Autor: Eduardo Lorscheiter (0401876)", 14));
         add(authorsPanel, BorderLayout.NORTH);
     }
 
-    // Cria o painel das imagens
+    /**
+     * Cria o painel das imagens
+     */
     private void createImagePanel() {
-        // Container que vai conter os painéis de imagem original e transformada
         JPanel containerImagePanel = new JPanel(new GridLayout(1, 2, 10, 0));
         containerImagePanel.setOpaque(false);
         containerImagePanel
                 .setBorder(BorderFactory.createEmptyBorder(PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN));
 
-        // Cria e adiciona os dois painéis principais no container
         originalImagePanel = new ImagePanel("Imagem Original", IMAGE_PANEL_RADIUS);
         transformedImagePanel = new ImagePanel("Imagem Transformada", IMAGE_PANEL_RADIUS);
         containerImagePanel.add(originalImagePanel);
@@ -354,16 +372,17 @@ public class ImageLabWindow extends JFrame {
         add(containerImagePanel, BorderLayout.CENTER);
     }
 
-    // Cria a barra inferior com histórico de imagens
+    /**
+     * Cria o painel de histórico de imagens
+     */
     private void createHistoryPanel() {
-        // Cria o painel de histórico
         historyPanel = new JPanel();
-        historyPanel.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
+        historyPanel.setLayout(new FlowLayout(FlowLayout.LEFT, 10, 10));
         historyPanel.setBackground(HISTORY_BACKGROUND_COLOR);
 
-        javax.swing.JScrollPane scrollPane = new javax.swing.JScrollPane(historyPanel);
-        scrollPane.setHorizontalScrollBarPolicy(javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS);
-        scrollPane.setVerticalScrollBarPolicy(javax.swing.JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        JScrollPane scrollPane = new JScrollPane(historyPanel);
+        scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS);
+        scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
         scrollPane.setBorder(BorderFactory.createEmptyBorder(PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN));
         add(scrollPane, BorderLayout.SOUTH);
     }
@@ -371,115 +390,222 @@ public class ImageLabWindow extends JFrame {
     /***********************************************************************************************
      * Tratamentos das ações dos menus
      ***********************************************************************************************/
-    // Atualiza o painel da imagem original com a nova imagem carregada
-    private void setOriginalImage(BufferedImage image) {
-        // Se não carregou nenhuma imagem
+    /**
+     * Atualiza a janela
+     * 
+     * @param image Imagem a ser exibida nos painéis
+     */
+    private void updateImageLabWindow(BufferedImage image) {
         if (image == null)
             return;
 
         // Limpa a área de trabalho, removendo as imagens e o histórico
         resetWorkspace();
 
-        // Salva a imagem original
-        this.originalImage = image;
-        // Atualiza o painel da imagem com a imagem carregada
-        setImagePanel(image, originalImagePanel);
+        // Habilita os itens de menu que dependem da existência de uma imagem
+        updateMenuState(true);
+
+        // Atualiza o painel da imagem original com a nova imagem carregada
+        setOriginalImage(image);
         // Atualiza o painel da imagem transformada com a nova imagem carregada
         setTransformedImage(image);
 
-        // Habilita os itens de menu que dependem da existência de uma imagem
-        updateMenuState(true);
+        // Adiciona uma nova imagem ao histórico de processamento
+        addToHistory(image, "Original");
+
+        // Reconstrói visualmente o histórico de imagens
+        rebuildHistoryPanel();
     }
 
-    // Limpa a área de trabalho, removendo as imagens e o histórico
+    /**
+     * Limpa a área de trabalho, removendo as imagens e o histórico
+     */
     private void resetWorkspace() {
-        // Limpa imagem original armazenada
+        // Limpa as imagens original e transformada armazenadas
         originalImage = null;
         transformedImage = null;
 
-        // Limpa painel original
+        // Limpa o painel original
         originalImagePanel.removeAll();
         originalImagePanel.revalidate();
         originalImagePanel.repaint();
 
-        // Limpa painel transformado
+        // Limpa o painel transformado
         transformedImagePanel.removeAll();
         transformedImagePanel.revalidate();
         transformedImagePanel.repaint();
 
-        // Limpa histórico
+        // Limpa o histórico
         historyPanel.removeAll();
         historyPanel.revalidate();
         historyPanel.repaint();
+
+        // Limpa a lista de imagens do histórico e reseta o índice
+        historyImages.clear();
+        historyIndex = -1;
     }
 
-    // Habilita/Desabilita os itens de menu que dependem da existência de uma imagem
+    /**
+     * Habilita/Desabilita os itens de menu que dependem da existência de uma imagem
+     * 
+     * @param enabled true para habilitar os itens de menu, false para desabilitar
+     */
     private void updateMenuState(boolean enabled) {
         for (JMenuItem item : imageDependentItems) {
             item.setEnabled(enabled);
         }
     }
 
-    // Atualiza o painel da imagem transformada com a nova imagem carregada
+    /**
+     * Aplica uma operação na imagem atual e registra no histórico
+     *
+     * @param image     Nova imagem gerada
+     * @param operation Nome da operação aplicada
+     */
+    private void applyOperation(BufferedImage image, String operation) {
+        if (image == null)
+            return;
+
+        // Atualiza o painel da imagem transformada com a nova imagem carregada
+        setTransformedImage(image);
+
+        // Adiciona uma nova imagem ao histórico de processamento
+        addToHistory(image, operation);
+
+        // Reconstrói visualmente o histórico de imagens
+        rebuildHistoryPanel();
+    }
+
+    /**
+     * Atualiza o painel da imagem original com a nova imagem carregada
+     * 
+     * @param image Imagem a ser exibida no painel da imagem original
+     */
+    private void setOriginalImage(BufferedImage image) {
+        if (image == null)
+            return;
+
+        this.originalImage = image;
+        JLabel originalImageLabel = new JLabel(new ImageIcon(image));
+        originalImagePanel.removeAll();
+        originalImagePanel.add(originalImageLabel);
+        originalImagePanel.revalidate();
+        originalImagePanel.repaint();
+    }
+
+    /**
+     * Atualiza o painel da imagem transformada com a nova imagem carregada
+     * 
+     * @param image Imagem a ser exibida no painel da imagem transformada
+     */
     private void setTransformedImage(BufferedImage image) {
-        // Se não carregou nenhuma imagem
         if (image == null)
             return;
 
-        // Salva a imagem transformada
         this.transformedImage = image;
-        // Atualiza o painel da imagem com a imagem carregada
-        setImagePanel(image, transformedImagePanel);
-        // Adiciona a imagem ao histórico
-        addImageToHistory(image);
+        JLabel transformedImageLabel = new JLabel(new ImageIcon(image));
+        transformedImagePanel.removeAll();
+        transformedImagePanel.add(transformedImageLabel);
+        transformedImagePanel.revalidate();
+        transformedImagePanel.repaint();
     }
 
-    // Atualiza o painel da imagem com a imagem carregada
-    private void setImagePanel(BufferedImage image, JPanel panel) {
-        JLabel label = new JLabel(new ImageIcon(image));
-        panel.removeAll();
-        panel.add(label);
-        panel.revalidate();
-        panel.repaint();
-    }
-
-    // Adiciona uma imagem ao histórico
-    private void addImageToHistory(BufferedImage image) {
-        // Se não carregou nenhuma imagem
+    /**
+     * Adiciona uma nova imagem ao histórico de processamento
+     * Caso se tenha voltado a um ponto anterior do histórico,
+     * os itens posteriores são removidos antes da inserção
+     *
+     * @param image     Imagem gerada após a operação
+     * @param operation Nome da operação aplicada
+     */
+    private void addToHistory(BufferedImage image, String operation) {
         if (image == null)
             return;
 
-        // Se já existe alguma imagem no histórico
-        if (historyPanel.getComponentCount() > 0) {
-            historyPanel.add(createStyledLabel("  ➜  ", 18));
+        // Remove tudo que está após o índice atual
+        historyImages.subList(historyIndex + 1, historyImages.size()).clear();
+
+        // Adiciona uma nova imagem ao histórico
+        historyImages.add(new HistoryItem(image, operation));
+
+        // Atualiza o índice
+        historyIndex = historyImages.size() - 1;
+    }
+
+    /**
+     * Reconstrói visualmente o histórico de imagens
+     */
+    private void rebuildHistoryPanel() {
+        // Limpa o painel de histórico para reconstruí-lo
+        historyPanel.removeAll();
+
+        // Percorre a lista de imagens do histórico para criar as miniaturas e
+        // adicioná-las ao painel
+        for (int i = 0; i < historyImages.size(); i++) {
+            HistoryItem item = historyImages.get(i);
+            BufferedImage image = item.getImage();
+            String operation = item.getOperation();
+
+            // Se está existe alguma imagem no histórico, adiciona seta entre as imagens
+            if (i > 0) {
+                historyPanel.add(createStyledLabel("  ➜  ", 18));
+            }
+
+            // Cria a miniatura da imagem para exibir no histórico
+            Image scaledImage = image.getScaledInstance(THUMB_WIDTH, THUMB_HEIGHT, Image.SCALE_SMOOTH);
+            JLabel thumbnail = new JLabel(new ImageIcon(scaledImage));
+            thumbnail.setBorder(createThumbBorder(THUMB_EXITED_COLOR));
+            thumbnail.setCursor(new Cursor(Cursor.HAND_CURSOR));
+
+            int index = i;
+
+            thumbnail.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    thumbnail.setBorder(createThumbBorder(THUMB_ENTERED_COLOR));
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    thumbnail.setBorder(createThumbBorder(THUMB_EXITED_COLOR));
+                }
+
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    setTransformedImage(historyImages.get(index).getImage());
+                    historyIndex = index;
+                    trimHistory(index);
+                    rebuildHistoryPanel();
+                }
+            });
+
+            // container para miniatura + nome da operação
+            JPanel thumbContainer = new JPanel(new BorderLayout());
+            thumbContainer.setOpaque(false);
+
+            thumbContainer.add(thumbnail, BorderLayout.CENTER);
+            JLabel label = createStyledLabel(operation, 11);
+            label.setHorizontalAlignment(JLabel.CENTER);
+            thumbContainer.add(label, BorderLayout.SOUTH);
+
+            // Adiciona a miniatura ao histórico
+            historyPanel.add(thumbContainer);
         }
 
-        // Cria a miniatura da imagem para exibir no histórico
-        Image scaledImage = image.getScaledInstance(THUMB_WIDTH, THUMB_HEIGHT, java.awt.Image.SCALE_SMOOTH);
-        JLabel thumbnail = new JLabel(new ImageIcon(scaledImage));
-        thumbnail.setBorder(createThumbBorder(THUMB_EXITED_COLOR));
-        thumbnail.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-        thumbnail.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseEntered(MouseEvent e) {
-                thumbnail.setBorder(createThumbBorder(THUMB_ENTERED_COLOR));
-            }
-
-            @Override
-            public void mouseExited(MouseEvent e) {
-                thumbnail.setBorder(createThumbBorder(THUMB_EXITED_COLOR));
-            }
-
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                setTransformedImage(image);
-            }
-        });
-
-        // Adiciona a miniatura ao histórico
-        historyPanel.add(thumbnail);
+        // Redesenha o histórico
         historyPanel.revalidate();
         historyPanel.repaint();
+    }
+
+    /**
+     * Remove do histórico todas as operações após o índice selecionado
+     * 
+     * @param index índice da imagem selecionada no histórico
+     */
+    private void trimHistory(int index) {
+        while (historyImages.size() > index + 1) {
+            historyImages.remove(historyImages.size() - 1);
+        }
     }
 
     /**
