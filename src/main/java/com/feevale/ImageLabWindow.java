@@ -40,14 +40,15 @@ import javax.swing.border.CompoundBorder;
 
 import com.feevale.ui.GradientPanel;
 import com.feevale.ui.ImagePanel;
+import com.feevale.ui.InputDialog;
 
 public class ImageLabWindow extends JFrame {
-    // Altura/Largura padrão da janela
-    private static final int WINDOW_HEIGHT = 1400;
-    private static final int WINDOW_WIDTH = 800;
-    // Altura/Largura padrão da miniatura do histórico
-    private static final int THUMB_HEIGHT = 90;
+    // Dimensões da janela
+    private static final int WINDOW_WIDTH = 1400;
+    private static final int WINDOW_HEIGHT = 800;
+    // Dimensões da miniatura do histórico
     private static final int THUMB_WIDTH = 120;
+    private static final int THUMB_HEIGHT = 90;
     // Margem para as miniaturas do histórico
     private static final int THUMB_MARGIN = 5;
     // Margem para os painéis de imagem e histórico
@@ -122,9 +123,10 @@ public class ImageLabWindow extends JFrame {
         setTitle("ImageLab - Processamento Digital de Imagens");
         setResizable(true);
         pack();
-        setMinimumSize(new Dimension(WINDOW_HEIGHT, WINDOW_WIDTH));
+        setMinimumSize(new Dimension(WINDOW_WIDTH, WINDOW_HEIGHT));
         setLocationRelativeTo(null);
         setContentPane(new GradientPanel(DEGRADE_1_COLOR, DEGRADE_2_COLOR));
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
         setLayout(new BorderLayout());
     }
 
@@ -177,6 +179,7 @@ public class ImageLabWindow extends JFrame {
         itemSave.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, KeyEvent.CTRL_DOWN_MASK));
         itemExit.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_Q, KeyEvent.CTRL_DOWN_MASK));
 
+        imageDependentItems.add(itemSave);
         imageDependentItems.add(itemReset);
         imageDependentItems.add(itemAbout);
 
@@ -193,7 +196,7 @@ public class ImageLabWindow extends JFrame {
         itemSave.addActionListener(
                 e -> imageLabFunctions.saveImage(transformedImage));
         itemReset.addActionListener(
-                e -> resetWorkspace());
+                e -> resetWorkspace(false));
         itemAbout.addActionListener(
                 e -> imageLabFunctions.about(originalImage));
         itemExit.addActionListener(
@@ -215,32 +218,77 @@ public class ImageLabWindow extends JFrame {
 
         JMenuItem itemTranslate = new JMenuItem("Transladar");
         JMenuItem itemRotate = new JMenuItem("Rotacionar");
-        JMenuItem itemMirror = new JMenuItem("Espelhar");
-        JMenuItem itemEnlarge = new JMenuItem("Aumentar");
-        JMenuItem itemReduce = new JMenuItem("Diminuir");
+        JMenu itemMirror = new JMenu("Espelhar");
+        JMenuItem itemMirrorHorizontally = new JMenuItem("Horizontal");
+        JMenuItem itemMirrorVertically = new JMenuItem("Vertical");
+        JMenuItem itemScale = new JMenuItem("Escalonamento");
+
+        itemMirror.add(itemMirrorHorizontally);
+        itemMirror.add(itemMirrorVertically);
 
         imageDependentItems.add(itemTranslate);
         imageDependentItems.add(itemRotate);
         imageDependentItems.add(itemMirror);
-        imageDependentItems.add(itemEnlarge);
-        imageDependentItems.add(itemReduce);
+        imageDependentItems.add(itemScale);
 
         geometricTransformationsMenu.add(itemTranslate);
         geometricTransformationsMenu.add(itemRotate);
         geometricTransformationsMenu.add(itemMirror);
-        geometricTransformationsMenu.add(itemEnlarge);
-        geometricTransformationsMenu.add(itemReduce);
+        geometricTransformationsMenu.add(itemScale);
 
-        itemTranslate.addActionListener(
-                e -> applyOperation(imageLabFunctions.translate(transformedImage), itemTranslate.getText()));
-        itemRotate.addActionListener(
-                e -> applyOperation(imageLabFunctions.rotate(transformedImage), itemRotate.getText()));
-        itemMirror.addActionListener(
-                e -> applyOperation(imageLabFunctions.mirror(transformedImage), itemMirror.getText()));
-        itemEnlarge.addActionListener(
-                e -> applyOperation(imageLabFunctions.enlarge(transformedImage), itemEnlarge.getText()));
-        itemReduce.addActionListener(
-                e -> applyOperation(imageLabFunctions.reduce(transformedImage), itemReduce.getText()));
+        itemTranslate.addActionListener(e -> {
+            String[] values = InputDialog.show(
+                    itemTranslate.getText(),
+                    "Deslocamento no eixo X:", "Deslocamento no eixo Y:");
+
+            if (values == null)
+                return;
+
+            double x = values[0].isEmpty() ? 0 : Double.parseDouble(values[0]);
+            double y = values[1].isEmpty() ? 0 : Double.parseDouble(values[1]);
+
+            applyOperation(
+                    imageLabFunctions.translate(transformedImage, y, x),
+                    itemTranslate.getText());
+        });
+        itemRotate.addActionListener(e -> {
+            String[] values = InputDialog.show(
+                    itemRotate.getText(),
+                    "Ângulo:");
+
+            if (values == null)
+                return;
+
+            double angle = values[0].isEmpty() ? 0 : Double.parseDouble(values[0]);
+
+            applyOperation(
+                    imageLabFunctions.rotate(transformedImage, angle),
+                    itemRotate.getText());
+        });
+        itemMirrorHorizontally.addActionListener(
+                e -> applyOperation(
+                        imageLabFunctions.mirrorHorizontally(transformedImage),
+                        itemMirror.getText() + " " + itemMirrorHorizontally.getText()));
+
+        itemMirrorVertically.addActionListener(
+                e -> applyOperation(
+                        imageLabFunctions.mirrorVertically(transformedImage),
+                        itemMirror.getText() + " " + itemMirrorVertically.getText()));
+        itemScale.addActionListener(e -> {
+            String[] values = InputDialog.show(
+                    itemScale.getText(),
+                    "Fator de largura:", "Fator de altura:");
+
+            if (values == null)
+                return;
+
+            double widthScale = values[0].isEmpty() ? 0 : Double.parseDouble(values[0]);
+            double heightScale = values[1].isEmpty() ? 0 : Double.parseDouble(values[1]);
+
+            applyOperation(
+                    imageLabFunctions.scale(transformedImage, widthScale, heightScale),
+                    itemScale.getText());
+        });
     }
 
     /**
@@ -400,10 +448,7 @@ public class ImageLabWindow extends JFrame {
             return;
 
         // Limpa a área de trabalho, removendo as imagens e o histórico
-        resetWorkspace();
-
-        // Habilita os itens de menu que dependem da existência de uma imagem
-        updateMenuState(true);
+        resetWorkspace(true);
 
         // Atualiza o painel da imagem original com a nova imagem carregada
         setOriginalImage(image);
@@ -420,7 +465,7 @@ public class ImageLabWindow extends JFrame {
     /**
      * Limpa a área de trabalho, removendo as imagens e o histórico
      */
-    private void resetWorkspace() {
+    private void resetWorkspace(boolean resetMenuState) {
         // Limpa as imagens original e transformada armazenadas
         originalImage = null;
         transformedImage = null;
@@ -443,6 +488,9 @@ public class ImageLabWindow extends JFrame {
         // Limpa a lista de imagens do histórico e reseta o índice
         historyImages.clear();
         historyIndex = -1;
+
+        // Habilita/Desabilita os itens de menu que dependem da existência de uma imagem
+        updateMenuState(resetMenuState);
     }
 
     /**
@@ -488,7 +536,7 @@ public class ImageLabWindow extends JFrame {
         this.originalImage = image;
         JLabel originalImageLabel = new JLabel(new ImageIcon(image));
         originalImagePanel.removeAll();
-        originalImagePanel.add(originalImageLabel);
+        originalImagePanel.add(originalImageLabel, BorderLayout.CENTER);
         originalImagePanel.revalidate();
         originalImagePanel.repaint();
     }
@@ -505,7 +553,7 @@ public class ImageLabWindow extends JFrame {
         this.transformedImage = image;
         JLabel transformedImageLabel = new JLabel(new ImageIcon(image));
         transformedImagePanel.removeAll();
-        transformedImagePanel.add(transformedImageLabel);
+        transformedImagePanel.add(transformedImageLabel, BorderLayout.CENTER);
         transformedImagePanel.revalidate();
         transformedImagePanel.repaint();
     }

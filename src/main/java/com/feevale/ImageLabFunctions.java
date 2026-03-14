@@ -71,7 +71,7 @@ public class ImageLabFunctions {
      * Salva uma imagem pelo explorador de arquivos
      *
      * @param originalImage Imagem que será salva
-     * @return true se salvou com sucesso, false caso contrário
+     * @return True se salvou com sucesso, false caso contrário
      */
     public boolean saveImage(BufferedImage originalImage) {
         if (!isImageValid(originalImage))
@@ -112,44 +112,181 @@ public class ImageLabFunctions {
     /***********************************************************************************************
      * Funções para os itens do menu 2 - Transformações Geométricas
      ***********************************************************************************************/
-    public BufferedImage translate(BufferedImage originalImage) {
+    /**
+     * Realiza uma translação
+     * 
+     * @param originalImage Imagem original que será transladada
+     * @param displacementX Deslocamento no eixo X
+     * @param displacementY Deslocamento no eixo Y
+     * @return Imagem transladada
+     */
+    public BufferedImage translate(BufferedImage originalImage, double displacementX, double displacementY) {
         if (!isImageValid(originalImage))
             return null;
 
-        showMessage("Transladar");
-        return null;
+        // Matriz de translação
+        double[][] matrixPixel = {
+                { 1, 0, displacementX },
+                { 0, 1, displacementY },
+                { 0, 0, 1 }
+        };
+
+        return applyTransformation(originalImage, matrixPixel);
     }
 
-    public BufferedImage rotate(BufferedImage originalImage) {
+    /**
+     * Realiza uma rotação
+     * 
+     * @param originalImage Imagem original que será rotacionada
+     * @param angle         Ângulo para rotação
+     * @return Imagem rotacionada
+     */
+    public BufferedImage rotate(BufferedImage originalImage, double angle) {
         if (!isImageValid(originalImage))
             return null;
 
-        showMessage("Rotacionar");
-        return null;
+        double radius = Math.toRadians(angle);
+
+        // Matriz de rotação
+        double[][] matrixPixel = {
+                { Math.cos(radius), -Math.sin(radius), 0 },
+                { Math.sin(radius), Math.cos(radius), 0 },
+                { 0, 0, 1 }
+        };
+
+        return applyTransformation(originalImage, matrixPixel);
     }
 
-    public BufferedImage mirror(BufferedImage originalImage) {
+    /**
+     * Realiza um espelhamento horizontal
+     * 
+     * @param originalImage Imagem original que será espelhada horizontalmente
+     * @return Imagem espelhada horizontalmente
+     */
+    public BufferedImage mirrorHorizontally(BufferedImage originalImage) {
         if (!isImageValid(originalImage))
             return null;
 
-        showMessage("Espelhar");
-        return null;
+        // Matriz de espelhamento horizontal
+        double[][] matrixPixel = {
+                { -1, 0, 0 },
+                { 0, 1, 0 },
+                { 0, 0, 1 }
+        };
+
+        return applyTransformation(originalImage, matrixPixel);
     }
 
-    public BufferedImage enlarge(BufferedImage originalImage) {
+    /**
+     * Realiza um espelhamento vertical
+     * 
+     * @param originalImage Imagem original que será espelhada verticalmente
+     * @return Imagem espelhada verticalmente
+     */
+    public BufferedImage mirrorVertically(BufferedImage originalImage) {
         if (!isImageValid(originalImage))
             return null;
 
-        showMessage("Aumentar");
-        return null;
+        // Matriz de espelhamento vertical
+        double[][] matrixPixel = {
+                { 1, 0, 0 },
+                { 0, -1, 0 },
+                { 0, 0, 1 }
+        };
+
+        return applyTransformation(originalImage, matrixPixel);
     }
 
-    public BufferedImage reduce(BufferedImage originalImage) {
+    /**
+     * Realiza um escalonamento (aumento ou diminuição)
+     * 
+     * @param originalImage Imagem original que será escalonada
+     * @param proportionX   Proporção de aumento ou diminuição no eixo X
+     * @param proportionY   Proporção de aumento ou diminuição no eixo Y
+     * @return Imagem escalonada
+     */
+    public BufferedImage scale(BufferedImage originalImage, double proportionX, double proportionY) {
         if (!isImageValid(originalImage))
             return null;
 
-        showMessage("Diminuir");
-        return null;
+        // Matriz de escalonamento
+        double[][] matrixPixel = {
+                { proportionX, 0, 0 },
+                { 0, proportionY, 0 },
+                { 0, 0, 1 }
+        };
+
+        return applyTransformation(originalImage, matrixPixel);
+    }
+
+    /**
+     * Aplica uma transformação geométrica utilizando backward mapping
+     * para evitar buracos (holes) na imagem resultante
+     * 
+     * @param originalImage Imagem original que será transformada
+     * @param T             Matriz de pixels da imagem original
+     * @return Imagem transformada
+     */
+    public BufferedImage applyTransformation(BufferedImage originalImage, double[][] T) {
+        if (!isImageValid(originalImage))
+            return null;
+
+        // Dimensões da imagem original
+        int widthX = originalImage.getWidth();
+        int heightY = originalImage.getHeight();
+
+        // Cria a imagem transformada como uma cópia da imagem original
+        BufferedImage transformedImage = new BufferedImage(widthX, heightY, originalImage.getType());
+
+        // Centro da imagem original
+        double halfX = widthX / 2.0;
+        double halfY = heightY / 2.0;
+
+        // Elementos da matriz de transformação
+        double elementA = T[0][0];
+        double elementB = T[0][1];
+        double elementC = T[1][0];
+        double elementD = T[1][1];
+        double elementE = T[0][2];
+        double elementF = T[1][2];
+
+        // Determinante da matriz
+        double detT = elementA * elementD - elementB * elementC;
+
+        // Elementos da matriz inversa
+        double elementIA = elementD / detT;
+        double elementIB = -elementB / detT;
+        double elementIC = -elementC / detT;
+        double elementID = elementA / detT;
+        double elementIE = (elementB * elementF - elementD * elementE) / detT;
+        double elementIF = (elementC * elementE - elementA * elementF) / detT;
+
+        // Pré-cálculo para reduzir operações dentro do loop
+        double offsetX = elementIE + halfX;
+        double offsetY = elementIF + halfY;
+
+        // Percorre os pixels da imagem de destino
+        for (int y = 0; y < heightY; y++) {
+            // Ajusta a coordenada Y para o centro da imagem
+            double tmpY = y - halfY;
+            for (int x = 0; x < widthX; x++) {
+                // Ajusta a coordenada X para o centro da imagem
+                double tmpX = x - halfX;
+
+                // Aplica a transformação inversa para descobrir a posição correspondente na
+                // imagem original
+                int srcX = (int) Math.round(elementIA * tmpX + elementIB * tmpY + offsetX);
+                int srcY = (int) Math.round(elementIC * tmpX + elementID * tmpY + offsetY);
+
+                // Verifica se o pixel calculado está dentro da imagem original
+                if (srcX >= 0 && srcX < widthX && srcY >= 0 && srcY < heightY) {
+                    // Copia o valor RGB da imagem original na imagem transformada
+                    transformedImage.setRGB(x, y, originalImage.getRGB(srcX, srcY));
+                }
+            }
+        }
+
+        return transformedImage;
     }
 
     /***********************************************************************************************
@@ -248,7 +385,7 @@ public class ImageLabFunctions {
      * Valida se existe imagem carregada
      * 
      * @param image Imagem a ser validada
-     * @return true se a imagem for válida, false caso contrário
+     * @return True se a imagem for válida, false caso contrário
      */
     private boolean isImageValid(BufferedImage image) {
         if (image == null) {
