@@ -9,7 +9,7 @@
 **===========================================================================
 */
 
-package com.feevale.ui;
+package com.feevale.util;
 
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;

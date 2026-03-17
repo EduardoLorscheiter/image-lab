@@ -9,11 +9,12 @@
 **===========================================================================
 */
 
-package com.feevale;
+package com.feevale.app;
+
+import com.feevale.ui.window.ImageLabWindow;
 
 public class ImageLabApp {
     public static void main(String[] args) {
-        // Chama a rotina de manipulação de imagens
         ImageLabWindow imageLabWindow = new ImageLabWindow();
         imageLabWindow.showImageLabWindow();
     }

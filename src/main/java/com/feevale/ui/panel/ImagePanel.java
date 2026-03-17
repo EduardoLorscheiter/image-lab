@@ -9,12 +9,14 @@
 **===========================================================================
 */
 
-package com.feevale.ui;
+package com.feevale.ui.panel;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
 
 import javax.swing.BorderFactory;
+
+import com.feevale.ui.border.RoundedBorder;
 
 public class ImagePanel extends RoundedPanel {
     /**

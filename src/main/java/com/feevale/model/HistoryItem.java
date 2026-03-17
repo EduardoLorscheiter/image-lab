@@ -9,7 +9,7 @@
 **===========================================================================
 */
 
-package com.feevale;
+package com.feevale.model;
 
 import java.awt.image.BufferedImage;
 

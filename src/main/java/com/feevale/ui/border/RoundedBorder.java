@@ -9,7 +9,7 @@
 **===========================================================================
 */
 
-package com.feevale.ui;
+package com.feevale.ui.border;
 
 import java.awt.BasicStroke;
 import java.awt.Color;

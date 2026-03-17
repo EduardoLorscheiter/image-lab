@@ -9,7 +9,7 @@
 **===========================================================================
 */
 
-package com.feevale;
+package com.feevale.ui.window;
 
 import java.awt.Color;
 import java.awt.Cursor;
@@ -28,19 +28,24 @@ import java.util.List;
 
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
+import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.border.CompoundBorder;
 
-import com.feevale.ui.GradientPanel;
-import com.feevale.ui.ImagePanel;
-import com.feevale.ui.InputDialog;
+import com.feevale.image.ImageLabFunctions;
+import com.feevale.model.HistoryItem;
+import com.feevale.ui.dialog.InputDialog;
+import com.feevale.ui.panel.GradientPanel;
+import com.feevale.ui.panel.ImagePanel;
 
 public class ImageLabWindow extends JFrame {
     // Dimensões da janela
@@ -56,19 +61,27 @@ public class ImageLabWindow extends JFrame {
     // Raio de arredondamento dos cantos dos painéis de imagem
     private static final int IMAGE_PANEL_RADIUS = 20;
 
-    // Cores padrão para degradê
+    // Cores para degradê
     private static final Color DEGRADE_1_COLOR = new Color(64, 64, 64);
     private static final Color DEGRADE_2_COLOR = new Color(32, 32, 32);
-    // Cor padrão de texto
+    // Cor de texto
     private static final Color FOREGROUND_COLOR = Color.WHITE;
-    // Cores padrão para a barra superior da janela
+    // Cores para a barra superior da janela
     private static final Color WINDOW_BAR_FOREGROUND_COLOR = Color.WHITE;
     private static final Color WINDOW_BAR_BACKGROUND_COLOR = Color.BLACK;
-    // Cor padrão de fundo do painel de histórico
+    // Cor de fundo do painel de histórico
     private static final Color HISTORY_BACKGROUND_COLOR = new Color(40, 40, 40);
-    // Cores padrão para as bordas das miniaturas do histórico
+    // Cores para as bordas das miniaturas do histórico
     private static final Color THUMB_EXITED_COLOR = Color.GRAY;
     private static final Color THUMB_ENTERED_COLOR = Color.WHITE;
+
+    // Imagem original
+    private BufferedImage originalImage;
+    // Imagem transformada
+    private BufferedImage transformedImage;
+
+    // Funções de manipulação de imagens
+    private ImageLabFunctions imageLabFunctions;
 
     // Lista de itens de menu que dependem da existência de uma imagem
     private List<JMenuItem> imageDependentItems = new ArrayList<>();
@@ -78,18 +91,10 @@ public class ImageLabWindow extends JFrame {
     // Índice da imagem atual no histórico
     private int historyIndex = -1;
 
-    // Funções de manipulação de imagens
-    private ImageLabFunctions imageLabFunctions;
-
     // Painéis principais
     private JPanel originalImagePanel;
     private JPanel transformedImagePanel;
     private JPanel historyPanel;
-
-    // Imagem original
-    private BufferedImage originalImage;
-    // Imagem transformada
-    private BufferedImage transformedImage;
 
     /**
      * Construtor da janela
@@ -157,8 +162,7 @@ public class ImageLabWindow extends JFrame {
     }
 
     /**
-     * Cria o menu "Arquivo" com as operações:
-     * "Abrir", "Salvar", "Sobre" e "Sair"
+     * Cria o menu "Arquivo"
      * 
      * @param menuBar Referência para a barra de menu
      */
@@ -191,21 +195,40 @@ public class ImageLabWindow extends JFrame {
         fileMenu.addSeparator();
         fileMenu.add(itemExit);
 
+        addActionListenerItemOpen(itemOpen);
+        addActionListenerItemSave(itemSave);
+        addActionListenerItemReset(itemReset);
+        addActionListenerItemAbout(itemAbout);
+        addActionListenerItemExit(itemExit);
+    }
+
+    private void addActionListenerItemOpen(JMenuItem itemOpen) {
         itemOpen.addActionListener(
                 e -> updateImageLabWindow(imageLabFunctions.openImage()));
+    }
+
+    private void addActionListenerItemSave(JMenuItem itemSave) {
         itemSave.addActionListener(
                 e -> imageLabFunctions.saveImage(transformedImage));
+    }
+
+    private void addActionListenerItemReset(JMenuItem itemReset) {
         itemReset.addActionListener(
                 e -> resetWorkspace(false));
+    }
+
+    private void addActionListenerItemAbout(JMenuItem itemAbout) {
         itemAbout.addActionListener(
                 e -> imageLabFunctions.about(originalImage));
+    }
+
+    private void addActionListenerItemExit(JMenuItem itemExit) {
         itemExit.addActionListener(
                 e -> System.exit(0));
     }
 
     /**
-     * Cria o menu "Transformações Geométricas" com as operações:
-     * "Transladar", "Rotacionar", "Espelhar", "Aumentar" e "Diminuir"
+     * Cria o menu "Transformações Geométricas"
      * 
      * @param menuBar Referência para a barra de menu
      */
@@ -236,10 +259,19 @@ public class ImageLabWindow extends JFrame {
         geometricTransformationsMenu.add(itemMirror);
         geometricTransformationsMenu.add(itemScale);
 
+        addActionListenerItemTranslate(itemTranslate);
+        addActionListenerItemRotate(itemRotate);
+        addActionListenerItemMirrorHorizontally(itemMirror, itemMirrorHorizontally);
+        addActionListenerItemMirrorVertically(itemMirror, itemMirrorVertically);
+        addActionListenerItemScale(itemScale);
+    }
+
+    private void addActionListenerItemTranslate(JMenuItem itemTranslate) {
         itemTranslate.addActionListener(e -> {
-            String[] values = InputDialog.show(
-                    itemTranslate.getText(),
-                    "Deslocamento no eixo X:", "Deslocamento no eixo Y:");
+            InputDialog translateDialog = new InputDialog(itemTranslate.getText());
+            translateDialog.addField("Deslocamento no eixo X", "0");
+            translateDialog.addField("Deslocamento no eixo Y", "0");
+            String[] values = translateDialog.show();
 
             if (values == null)
                 return;
@@ -251,10 +283,13 @@ public class ImageLabWindow extends JFrame {
                     imageLabFunctions.translate(transformedImage, y, x),
                     itemTranslate.getText());
         });
+    }
+
+    private void addActionListenerItemRotate(JMenuItem itemRotate) {
         itemRotate.addActionListener(e -> {
-            String[] values = InputDialog.show(
-                    itemRotate.getText(),
-                    "Ângulo:");
+            InputDialog rotateDialog = new InputDialog(itemRotate.getText());
+            rotateDialog.addField("Ângulo", "0");
+            String[] values = rotateDialog.show();
 
             if (values == null)
                 return;
@@ -265,19 +300,26 @@ public class ImageLabWindow extends JFrame {
                     imageLabFunctions.rotate(transformedImage, angle),
                     itemRotate.getText());
         });
-        itemMirrorHorizontally.addActionListener(
-                e -> applyOperation(
-                        imageLabFunctions.mirrorHorizontally(transformedImage),
-                        itemMirror.getText() + " " + itemMirrorHorizontally.getText()));
+    }
 
-        itemMirrorVertically.addActionListener(
-                e -> applyOperation(
-                        imageLabFunctions.mirrorVertically(transformedImage),
-                        itemMirror.getText() + " " + itemMirrorVertically.getText()));
+    private void addActionListenerItemMirrorHorizontally(JMenu itemMirror, JMenuItem itemMirrorHorizontally) {
+        itemMirrorHorizontally.addActionListener(e -> applyOperation(
+                imageLabFunctions.mirrorHorizontally(transformedImage),
+                itemMirror.getText() + " " + itemMirrorHorizontally.getText()));
+    }
+
+    private void addActionListenerItemMirrorVertically(JMenu itemMirror, JMenuItem itemMirrorVertically) {
+        itemMirrorVertically.addActionListener(e -> applyOperation(
+                imageLabFunctions.mirrorVertically(transformedImage),
+                itemMirror.getText() + " " + itemMirrorVertically.getText()));
+    }
+
+    private void addActionListenerItemScale(JMenuItem itemScale) {
         itemScale.addActionListener(e -> {
-            String[] values = InputDialog.show(
-                    itemScale.getText(),
-                    "Fator de largura:", "Fator de altura:");
+            InputDialog scaleDialog = new InputDialog(itemScale.getText());
+            scaleDialog.addField("Fator de largura", "0");
+            scaleDialog.addField("Fator de altura", "0");
+            String[] values = scaleDialog.show();
 
             if (values == null)
                 return;
@@ -292,8 +334,7 @@ public class ImageLabWindow extends JFrame {
     }
 
     /**
-     * Cria o menu "Filtros" com as operações:
-     * "Grayscale", "Passa Baixa", "Passa Alta" e "Threshold"
+     * Cria o menu "Filtros"
      * 
      * @param menuBar Referência para a barra de menu
      */
@@ -319,19 +360,83 @@ public class ImageLabWindow extends JFrame {
         filtersMenu.add(itemPassHigh);
         filtersMenu.add(itemThreshold);
 
-        itemGrayscale.addActionListener(
-                e -> applyOperation(imageLabFunctions.grayscale(transformedImage), itemGrayscale.getText()));
+        addActionListenerItemGrayscale(itemGrayscale);
+        addActionListenerItemPassLow(itemPassLow);
+        addActionListenerItemPassHigh(itemPassHigh);
+        addActionListenerItemThreshold(itemThreshold);
+    }
+
+    private void addActionListenerItemGrayscale(JMenuItem itemGrayscale) {
+        itemGrayscale.addActionListener(e -> {
+
+            InputDialog grayscaleDialog = new InputDialog(itemGrayscale.getText());
+            String[] options = { "1-Média", "2-Ponderado (Sistema)", "3-Personalizado" };
+            JComboBox<String> method = grayscaleDialog.addCombo("Método", options);
+
+            JTextField r = grayscaleDialog.addField("Peso R", "0.0");
+            JTextField g = grayscaleDialog.addField("Peso G", "0.0");
+            JTextField b = grayscaleDialog.addField("Peso B", "0.0");
+            r.setEnabled(false);
+            g.setEnabled(false);
+            b.setEnabled(false);
+
+            method.addActionListener(ev -> {
+                switch (method.getSelectedIndex()) {
+                    case 0:
+                        r.setEnabled(false);
+                        g.setEnabled(false);
+                        b.setEnabled(false);
+                        r.setText("0.0");
+                        g.setText("0.0");
+                        b.setText("0.0");
+                        break;
+                    case 1:
+                        r.setEnabled(false);
+                        g.setEnabled(false);
+                        b.setEnabled(false);
+                        r.setText("0.2125");
+                        g.setText("0.7154");
+                        b.setText("0.7154");
+                        break;
+                    default:
+                        r.setEnabled(true);
+                        g.setEnabled(true);
+                        b.setEnabled(true);
+                        break;
+                }
+            });
+            String[] values = grayscaleDialog.show();
+
+            if (values == null)
+                return;
+
+            double weightR = values[0].isEmpty() ? 0 : Double.parseDouble(values[0]);
+            double weightG = values[1].isEmpty() ? 0 : Double.parseDouble(values[1]);
+            double weightB = values[2].isEmpty() ? 0 : Double.parseDouble(values[2]);
+
+            applyOperation(imageLabFunctions.grayscale(transformedImage, weightR, weightG, weightB),
+                    itemGrayscale.getText());
+        });
+
+    }
+
+    private void addActionListenerItemPassLow(JMenuItem itemPassLow) {
         itemPassLow.addActionListener(
                 e -> applyOperation(imageLabFunctions.lowPass(transformedImage), itemPassLow.getText()));
+    }
+
+    private void addActionListenerItemPassHigh(JMenuItem itemPassHigh) {
         itemPassHigh.addActionListener(
                 e -> applyOperation(imageLabFunctions.highPass(transformedImage), itemPassHigh.getText()));
+    }
+
+    private void addActionListenerItemThreshold(JMenuItem itemThreshold) {
         itemThreshold.addActionListener(
                 e -> applyOperation(imageLabFunctions.threshold(transformedImage), itemThreshold.getText()));
     }
 
     /**
-     * Cria o menu "Morfologia Matemática" com as operações:
-     * "Dilatação", "Erosão", "Abertura", "Fechamento" e "Afinamento"
+     * Cria o menu "Morfologia Matemática"
      * 
      * @param menuBar Referência para a barra de menu
      */
@@ -360,21 +465,40 @@ public class ImageLabWindow extends JFrame {
         mathematicalMorphologyMenu.add(itemClosing);
         mathematicalMorphologyMenu.add(itemThinning);
 
+        addActionListenerItemDilation(itemDilation);
+        addActionListenerItemErosion(itemErosion);
+        addActionListenerItemOpening(itemOpening);
+        addActionListenerItemClosing(itemClosing);
+        addActionListenerItemThinning(itemThinning);
+    }
+
+    private void addActionListenerItemDilation(JMenuItem itemDilation) {
         itemDilation.addActionListener(
                 e -> applyOperation(imageLabFunctions.dilation(transformedImage), itemDilation.getText()));
+    }
+
+    private void addActionListenerItemErosion(JMenuItem itemErosion) {
         itemErosion.addActionListener(
                 e -> applyOperation(imageLabFunctions.erosion(transformedImage), itemErosion.getText()));
+    }
+
+    private void addActionListenerItemOpening(JMenuItem itemOpening) {
         itemOpening.addActionListener(
                 e -> applyOperation(imageLabFunctions.opening(transformedImage), itemOpening.getText()));
+    }
+
+    private void addActionListenerItemClosing(JMenuItem itemClosing) {
         itemClosing.addActionListener(
                 e -> applyOperation(imageLabFunctions.closing(transformedImage), itemClosing.getText()));
+    }
+
+    private void addActionListenerItemThinning(JMenuItem itemThinning) {
         itemThinning.addActionListener(
                 e -> applyOperation(imageLabFunctions.thinning(transformedImage), itemThinning.getText()));
     }
 
     /**
-     * Cria o menu "Extração de Características" com as operações:
-     * "Desafio"
+     * Cria o menu "Extração de Características"
      * 
      * @param menuBar Referência para a barra de menu
      */
@@ -391,6 +515,10 @@ public class ImageLabWindow extends JFrame {
 
         featureExtractionMenu.add(itemChallenge);
 
+        addActionListenerItemChallenge(itemChallenge);
+    }
+
+    private void addActionListenerItemChallenge(JMenuItem itemChallenge) {
         itemChallenge.addActionListener(
                 e -> applyOperation(imageLabFunctions.challenge(transformedImage), itemChallenge.getText()));
     }
@@ -587,8 +715,7 @@ public class ImageLabWindow extends JFrame {
         // Limpa o painel de histórico para reconstruí-lo
         historyPanel.removeAll();
 
-        // Percorre a lista de imagens do histórico para criar as miniaturas e
-        // adicioná-las ao painel
+        // Percorre a lista de imagens do histórico para criar as miniaturas
         for (int i = 0; i < historyImages.size(); i++) {
             HistoryItem item = historyImages.get(i);
             BufferedImage image = item.getImage();
@@ -604,6 +731,7 @@ public class ImageLabWindow extends JFrame {
             JLabel thumbnail = new JLabel(new ImageIcon(scaledImage));
             thumbnail.setBorder(createThumbBorder(THUMB_EXITED_COLOR));
             thumbnail.setCursor(new Cursor(Cursor.HAND_CURSOR));
+            thumbnail.setToolTipText(operation + " (" + image.getWidth() + "x" + image.getHeight() + ")");
 
             int index = i;
 
@@ -620,14 +748,29 @@ public class ImageLabWindow extends JFrame {
 
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    setTransformedImage(historyImages.get(index).getImage());
-                    historyIndex = index;
-                    trimHistory(index);
-                    rebuildHistoryPanel();
+                    if (e.getButton() == MouseEvent.BUTTON1) {
+                        openHistoryImage(index);
+                    }
+
+                    if (e.getButton() == MouseEvent.BUTTON3) {
+                        JPopupMenu popup = new JPopupMenu();
+                        JMenuItem loadItem = new JMenuItem("Carregar imagem...");
+                        loadItem.addActionListener(ev -> {
+                            openHistoryImage(index);
+                        });
+                        JMenuItem saveItem = new JMenuItem("Salvar imagem...");
+                        saveItem.addActionListener(ev -> {
+                            BufferedImage img = historyImages.get(index).getImage();
+                            imageLabFunctions.saveImage(img);
+                        });
+                        popup.add(loadItem);
+                        popup.add(saveItem);
+                        popup.show(thumbnail, e.getX(), e.getY());
+                    }
                 }
             });
 
-            // container para miniatura + nome da operação
+            // Container para miniatura + nome da operação
             JPanel thumbContainer = new JPanel(new BorderLayout());
             thumbContainer.setOpaque(false);
 
@@ -646,14 +789,17 @@ public class ImageLabWindow extends JFrame {
     }
 
     /**
-     * Remove do histórico todas as operações após o índice selecionado
+     * Abre a imagem do histórico
      * 
      * @param index índice da imagem selecionada no histórico
      */
-    private void trimHistory(int index) {
+    private void openHistoryImage(int index) {
+        setTransformedImage(historyImages.get(index).getImage());
+        historyIndex = index;
         while (historyImages.size() > index + 1) {
             historyImages.remove(historyImages.size() - 1);
         }
+        rebuildHistoryPanel();
     }
 
     /**

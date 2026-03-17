@@ -9,7 +9,7 @@
 **===========================================================================
 */
 
-package com.feevale;
+package com.feevale.image;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -227,7 +227,7 @@ public class ImageLabFunctions {
      * @param T             Matriz de pixels da imagem original
      * @return Imagem transformada
      */
-    public BufferedImage applyTransformation(BufferedImage originalImage, double[][] T) {
+    private BufferedImage applyTransformation(BufferedImage originalImage, double[][] T) {
         if (!isImageValid(originalImage))
             return null;
 
@@ -292,12 +292,51 @@ public class ImageLabFunctions {
     /***********************************************************************************************
      * Funções para os itens do menu 3 - Filtros
      ***********************************************************************************************/
-    public BufferedImage grayscale(BufferedImage originalImage) {
+    /**
+     * Converte a imagem para escala de cinza
+     * 
+     * @param originalImage Imagem original que será aplicada a escala de cinza
+     * @param weightR Peso da cor Red 
+     * @param weightG Peso da cor Red 
+     * @param weightB Peso da cor Blue
+     * @return
+     */
+    public BufferedImage grayscale(BufferedImage originalImage, double weightR, double weightG, double weightB) {
         if (!isImageValid(originalImage))
             return null;
 
-        showMessage("Grayscale");
-        return null;
+        // Dimensões da imagem original
+        int widthX = originalImage.getWidth();
+        int heightY = originalImage.getHeight();
+
+        // Cria a imagem transformada como uma cópia da imagem original
+        BufferedImage transformedImage = new BufferedImage(widthX, heightY, originalImage.getType());
+
+        // Percorre os pixels da imagem de origem
+        for (int y = 0; y < heightY; y++) {
+            for (int x = 0; x < widthX; x++) {
+                // Encontra os valores RGB do pixel
+                int rgb = originalImage.getRGB(x, y);
+                int r = (rgb >> 16) & 0xFF;
+                int g = (rgb >> 8) & 0xFF;
+                int b = rgb & 0xFF;
+
+                // Encontra o valor na escala de cinza do pixel
+                int gray = 0;
+                if (weightR == 0 && weightG == 0 && weightB == 0) {
+                    gray = (int) (r + g + b);
+                } else {
+                    gray = (int) (weightR * r + weightG * g + weightB * b);
+                }
+                gray /= 3;
+
+                // Seta o novo RGB do pixel
+                int newRGB = (gray << 16) | (gray << 8) | gray;
+                transformedImage.setRGB(x, y, newRGB);
+            }
+        }
+
+        return transformedImage;
     }
 
     public BufferedImage lowPass(BufferedImage originalImage) {
