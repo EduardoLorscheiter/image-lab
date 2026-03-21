@@ -9,7 +9,7 @@
 **===========================================================================
 */
 
-package com.feevale.ui;
+package com.feevale.ui.panel;
 
 import java.awt.Color;
 import java.awt.Graphics;

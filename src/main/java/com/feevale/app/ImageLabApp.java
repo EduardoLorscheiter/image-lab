@@ -16,6 +16,6 @@ import com.feevale.ui.window.ImageLabWindow;
 public class ImageLabApp {
     public static void main(String[] args) {
         ImageLabWindow imageLabWindow = new ImageLabWindow();
-        imageLabWindow.showImageLabWindow();
+        imageLabWindow.accept();
     }
 }

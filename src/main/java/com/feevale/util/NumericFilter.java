@@ -20,17 +20,30 @@ public class NumericFilter extends DocumentFilter {
     public void insertString(FilterBypass fb, int offset, String string, AttributeSet attr)
             throws BadLocationException {
 
-        if (string.matches("[0-9.]+")) {
+        String newText = new StringBuilder(fb.getDocument().getText(0, fb.getDocument().getLength()))
+                .insert(offset, string)
+                .toString();
+
+        if (isValid(newText)) {
             super.insertString(fb, offset, string, attr);
         }
     }
-    
+
     @Override
     public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
             throws BadLocationException {
 
-        if (text.matches("[0-9.]+")) {
+        String currentText = fb.getDocument().getText(0, fb.getDocument().getLength());
+        String newText = new StringBuilder(currentText)
+                .replace(offset, offset + length, text)
+                .toString();
+
+        if (isValid(newText)) {
             super.replace(fb, offset, length, text, attrs);
         }
+    }
+
+    private boolean isValid(String text) {
+        return text.matches("-?\\d*(\\.\\d*)?");
     }
 }

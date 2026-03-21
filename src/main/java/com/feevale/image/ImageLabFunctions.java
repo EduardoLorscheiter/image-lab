@@ -296,10 +296,10 @@ public class ImageLabFunctions {
      * Converte a imagem para escala de cinza
      * 
      * @param originalImage Imagem original que será aplicada a escala de cinza
-     * @param weightR Peso da cor Red 
-     * @param weightG Peso da cor Red 
-     * @param weightB Peso da cor Blue
-     * @return
+     * @param weightR       Peso da cor Red
+     * @param weightG       Peso da cor Green
+     * @param weightB       Peso da cor Blue
+     * @return Imagem com a escala de cinza aplicada
      */
     public BufferedImage grayscale(BufferedImage originalImage, double weightR, double weightG, double weightB) {
         if (!isImageValid(originalImage))
@@ -337,6 +337,92 @@ public class ImageLabFunctions {
         }
 
         return transformedImage;
+    }
+
+    /**
+     * Ajusta o brilho da imagem
+     * 
+     * @param originalImage Imagem original que será aplicado o brilho
+     * @param brightness    Valor de brilho (-255 a +255)
+     * @return Imagem com brilho ajustado
+     */
+    public BufferedImage brightness(BufferedImage originalImage, int brightness) {
+        if (!isImageValid(originalImage))
+            return null;
+
+        return applyContrastBrightness(originalImage, 1, brightness);
+    }
+
+    /**
+     * Ajusta o contraste da imagem
+     * 
+     * @param originalImage Imagem original que será aplicado o contraste
+     * @param contrast      Fator de contraste (ex: 1.0 = normal, > 1 aumenta, < 1
+     *                      diminui)
+     * @return Imagem com contraste ajustado
+     */
+    public BufferedImage contrast(BufferedImage originalImage, double contrast) {
+        if (!isImageValid(originalImage))
+            return null;
+
+        return applyContrastBrightness(originalImage, contrast, 0);
+    }
+
+    /**
+     * Aplica o filtro de contraste e brilho
+     * 
+     * Obs.: Se o contraste for 1, o contraste não é alterado
+     * Obs.: Se o brilho for 0, o brilho não é alterado
+     *  
+     * @param originalImage Imagem original que será transformada
+     * @param contrast      Fator de contraste 
+     * @param brightness    Valor de brilho 
+     * @return Imagem transformada
+     */
+    public BufferedImage applyContrastBrightness(BufferedImage originalImage, double contrast, int brightness) {
+        if (!isImageValid(originalImage))
+            return null;
+
+        // Dimensões da imagem original
+        int widthX = originalImage.getWidth();
+        int heightY = originalImage.getHeight();
+
+        // Cria a imagem transformada como uma cópia da imagem original
+        BufferedImage transformedImage = new BufferedImage(widthX, heightY, originalImage.getType());
+
+        // Percorre os pixels da imagem de origem
+        for (int y = 0; y < heightY; y++) {
+            for (int x = 0; x < widthX; x++) {
+                // Encontra os valores RGB do pixel
+                int rgb = originalImage.getRGB(x, y);
+                int r = (rgb >> 16) & 0xFF;
+                int g = (rgb >> 8) & 0xFF;
+                int b = rgb & 0xFF;
+
+                // Aplica a fórmula do brilho e do contraste
+                r = limitValue((int) (contrast * r + brightness));
+                g = limitValue((int) (contrast * g + brightness));
+                b = limitValue((int) (contrast * b + brightness));
+
+                // Seta o novo RGB do pixel
+                int newRGB = (r << 16) | (g << 8) | b;
+                transformedImage.setRGB(x, y, newRGB);
+            }
+        }
+
+        return transformedImage;
+    }
+
+    /**
+     * Valor do ajuste no RGB do pixel
+     * 
+     * @param value Valor inicial do ajuste no RGB do pixel
+     * @return Valor final do ajuste no RGB do pixel
+     */
+    private int limitValue(int value) {
+        if (value > 255) return 255;
+        if (value < 0) return 0;
+        return value;
     }
 
     public BufferedImage lowPass(BufferedImage originalImage) {

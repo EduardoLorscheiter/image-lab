@@ -23,10 +23,13 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JSlider;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.event.AncestorEvent;
 import javax.swing.event.AncestorListener;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.text.AbstractDocument;
 
 import com.feevale.util.NumericFilter;
@@ -62,6 +65,60 @@ public class InputDialog {
         gbc = new GridBagConstraints();
         gbc.insets = new Insets(5, 5, 5, 5);
         gbc.fill = GridBagConstraints.HORIZONTAL;
+    }
+
+    /**
+     * Adiciona um campo slider no diálogo
+     * 
+     * @param label Rótulo do campo
+     */
+    public JSlider addSlider(String label, int min, int max, int initialValue) {
+        addLabel(label);
+        JSlider slider = new JSlider(min, max, initialValue);
+        panel.add(slider);
+
+        row++;
+
+        JTextField field = addField("Valor", String.valueOf(initialValue));
+
+        final boolean[] updating = { false };
+
+        // Slider "para" Campo
+        slider.addChangeListener(e -> {
+            if (updating[0]) return;
+            updating[0] = true;
+            field.setText(String.valueOf(slider.getValue()));
+            updating[0] = false;
+        });
+
+        // Campo "para" Slider
+        field.getDocument().addDocumentListener(new DocumentListener() {
+            private void update() {
+                if (updating[0]) return;
+
+                try {
+                    updating[0] = true;
+                    int value = Integer.parseInt(field.getText());
+                    value = Math.max(min, Math.min(max, value));
+                    slider.setValue(value);
+                } catch (NumberFormatException ignored) {
+                } finally {
+                    updating[0] = false;
+                }
+            }
+
+            public void insertUpdate(DocumentEvent e) {
+                update();
+            }
+            public void removeUpdate(DocumentEvent e) {
+                update();
+            }
+            public void changedUpdate(DocumentEvent e) {
+                update();
+            }
+        });
+
+        return slider;
     }
 
     /**
