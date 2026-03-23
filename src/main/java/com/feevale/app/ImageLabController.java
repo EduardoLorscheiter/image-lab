@@ -9,7 +9,7 @@
 **===========================================================================
 */
 
-package com.feevale.controller;
+package com.feevale.app;
 
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -19,10 +19,8 @@ import javax.swing.JComboBox;
 import javax.swing.JSlider;
 import javax.swing.JTextField;
 
-import com.feevale.image.ImageLabFunctions;
 import com.feevale.model.HistoryItem;
 import com.feevale.ui.dialog.InputDialog;
-import com.feevale.ui.window.ImageLabWindow;
 
 public class ImageLabController {
     // Referência para a janela principal
@@ -70,10 +68,10 @@ public class ImageLabController {
 
         // Atualiza o painel da imagem original com a nova imagem carregada
         originalImage = image;
-        imageLabWindow.setOriginalImage(image);
+        imageLabWindow.setOriginalImage(originalImage);
         // Atualiza o painel da imagem transformada com a nova imagem carregada
         transformedImage = image;
-        imageLabWindow.setTransformedImage(image);
+        imageLabWindow.setTransformedImage(transformedImage);
 
         // Adiciona uma nova imagem ao histórico
         addToHistory(image, "Original");
@@ -109,18 +107,36 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedTranslateItem(String menuName) {
+        BufferedImage baseImage = transformedImage;
+        int width = baseImage.getWidth();
+        int height = baseImage.getHeight();
+
         InputDialog translateDialog = new InputDialog(menuName);
-        translateDialog.addField("Deslocamento no eixo X", "0");
-        translateDialog.addField("Deslocamento no eixo Y", "0");
+        JSlider sliderX = translateDialog.addSlider("Deslocamento X", -width, width, 0);
+        JSlider sliderY = translateDialog.addSlider("Deslocamento Y", -height, height, 0);
+        sliderX.addChangeListener(e -> {
+            double x = sliderX.getValue();
+            double y = sliderY.getValue();
+            BufferedImage preview = imageLabFunctions.translate(baseImage, y, x);
+            imageLabWindow.setTransformedImage(preview);
+        });
+        sliderY.addChangeListener(e -> {
+            double x = sliderX.getValue();
+            double y = sliderY.getValue();
+            BufferedImage preview = imageLabFunctions.translate(baseImage, y, x);
+            imageLabWindow.setTransformedImage(preview);
+        });
         String[] values = translateDialog.show();
 
-        if (values == null)
+        if (values == null) {
+            imageLabWindow.setTransformedImage(baseImage);
             return;
+        }
 
-        double x = values[0].isEmpty() ? 0 : Double.parseDouble(values[0]);
-        double y = values[1].isEmpty() ? 0 : Double.parseDouble(values[1]);
+        double x = sliderX.getValue();
+        double y = sliderY.getValue();
 
-        applyOperation(imageLabFunctions.translate(transformedImage, y, x), menuName);
+        applyOperation(imageLabFunctions.translate(baseImage, y, x), menuName);
     }
 
     /**
@@ -129,16 +145,25 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedRotateItem(String menuName) {
+        BufferedImage baseImage = transformedImage;
+
         InputDialog rotateDialog = new InputDialog(menuName);
-        rotateDialog.addField("Ângulo", "0");
+        JSlider slider = rotateDialog.addSlider("Ângulo", 0, 360, 0);
+        slider.addChangeListener(e -> {
+            double angle = slider.getValue();
+            BufferedImage preview = imageLabFunctions.rotate(baseImage, angle);
+            imageLabWindow.setTransformedImage(preview);
+        });
         String[] values = rotateDialog.show();
 
-        if (values == null)
+        if (values == null) {
+            imageLabWindow.setTransformedImage(baseImage);
             return;
+        }
 
-        double angle = values[0].isEmpty() ? 0 : Double.parseDouble(values[0]);
+        double angleFinal = slider.getValue();
 
-        applyOperation(imageLabFunctions.rotate(transformedImage, angle), menuName);
+        applyOperation(imageLabFunctions.rotate(baseImage, angleFinal), menuName);
     }
 
     /**
@@ -392,7 +417,7 @@ public class ImageLabController {
 
         // Atualiza o painel da imagem transformada com a nova imagem carregada
         transformedImage = image;
-        imageLabWindow.setTransformedImage(image);
+        imageLabWindow.setTransformedImage(transformedImage);
 
         // Adiciona uma nova imagem ao histórico de processamento
         addToHistory(image, operation);
@@ -448,7 +473,8 @@ public class ImageLabController {
      * @param index índice da imagem selecionada no histórico
      */
     public void openHistoryImage(int index) {
-        imageLabWindow.setTransformedImage(history.get(index).getImage());
+        transformedImage = history.get(index).getImage();
+        imageLabWindow.setTransformedImage(transformedImage);
         historyIndex = index;
         while (history.size() > index + 1) {
             history.remove(history.size() - 1);

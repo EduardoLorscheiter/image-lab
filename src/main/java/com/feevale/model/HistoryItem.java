@@ -14,16 +14,16 @@ package com.feevale.model;
 import java.awt.image.BufferedImage;
 
 public class HistoryItem {
-    // Imagem a ser armazenada no histórico
+    // Imagem armazenada no histórico
     private BufferedImage image;
-    // Nome da operação aplicada à imagem
+    // Operação aplicada à imagem
     private String operation;
 
-     /**
-     *  Construtor de criação de um novo item de histórico
+    /**
+     * Construtor de criação de um novo item de histórico
      *
-     * @param image     Imagem a ser armazenada no histórico
-     * @param operation Nome da operação aplicada à imagem
+     * @param image     Imagem armazenada no histórico
+     * @param operation Operação aplicada à imagem
      */
     public HistoryItem(BufferedImage image, String operation) {
         this.image = image;
@@ -33,7 +33,7 @@ public class HistoryItem {
     /**
      * Retorna a imagem armazenada no histórico
      * 
-     * @return Imagem a ser armazenada no histórico
+     * @return Imagem armazenada no histórico
      */
     public BufferedImage getImage() {
         return image;
@@ -42,7 +42,7 @@ public class HistoryItem {
     /**
      * Retorna o nome da operação armazenada no histórico
      * 
-     * @return Nome da operação aplicada à imagem
+     * @return Operação aplicada à imagem
      */
     public String getOperation() {
         return operation;

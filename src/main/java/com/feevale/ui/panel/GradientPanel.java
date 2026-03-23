@@ -20,9 +20,9 @@ import java.awt.RenderingHints;
 import javax.swing.JPanel;
 
 public class GradientPanel extends JPanel {
-    // Cor aplicada na região superior do painel
+    // Cor inicial do degradê (topo)
     private Color colorTop;
-    // Cor aplicada na região inferior do painel
+    // Cor final do degradê (base)
     private Color colorBottom;
 
     /**
@@ -38,14 +38,13 @@ public class GradientPanel extends JPanel {
     }
 
     /**
-     * Renderiza o fundo em degradê
+     * Desenha o componente (fundo em degradê)
      *
      * @param g Contexto gráfico
      */
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
-
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
         GradientPaint gradient = new GradientPaint(

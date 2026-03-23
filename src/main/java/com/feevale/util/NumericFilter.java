@@ -43,6 +43,13 @@ public class NumericFilter extends DocumentFilter {
         }
     }
 
+    /**
+     * Valida se o texto informado representa um número válido de acordo
+     * com o padrão definido (inteiro ou decimal, positivo ou negativo)
+     *
+     * @param text Texto a ser validado
+     * @return True se for um número válido ou uma entrada parcial válida
+     */
     private boolean isValid(String text) {
         return text.matches("-?\\d*(\\.\\d*)?");
     }

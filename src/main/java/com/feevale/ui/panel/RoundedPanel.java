@@ -18,33 +18,34 @@ import java.awt.RenderingHints;
 import javax.swing.JPanel;
 
 public class RoundedPanel extends JPanel {
-    // Raio de arredondamento dos cantos do painel
+    // Cor do painel
+    private Color color;
+    // Raio de arredondamento do painel
     private int radius;
-    // Cor de fundo do painel
-    private Color backgroundColor;
 
     /**
      * Construtor do painel arredondado
      *
-     * @param radius          Raio de arredondamento dos cantos do painel
-     * @param backgroundColor Cor de fundo do painel
+     * @param color  Cor do painel
+     * @param radius Raio de arredondamento do painel
      */
-    public RoundedPanel(int radius, Color backgroundColor) {
+    public RoundedPanel(Color color, int radius) {
+        this.color = color;
         this.radius = radius;
-        this.backgroundColor = backgroundColor;
         setOpaque(false);
     }
 
     /**
-     * Desenha o conteúdo visual do painel
+     * Desenha o componente (painel)
      *
      * @param g Contexto gráfico
      */
     @Override
     protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setColor(backgroundColor);
+        g2.setColor(color);
         g2.fillRoundRect(
                 0,
                 0,
@@ -53,7 +54,5 @@ public class RoundedPanel extends JPanel {
                 radius,
                 radius);
         g2.dispose();
-
-        super.paintComponent(g);
     }
 }

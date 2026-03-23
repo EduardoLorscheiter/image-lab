@@ -11,8 +11,6 @@
 
 package com.feevale.app;
 
-import com.feevale.ui.window.ImageLabWindow;
-
 public class ImageLabApp {
     public static void main(String[] args) {
         ImageLabWindow imageLabWindow = new ImageLabWindow();

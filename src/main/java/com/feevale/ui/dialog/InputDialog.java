@@ -11,23 +11,32 @@
 
 package com.feevale.ui.dialog;
 
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JDialog;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JSeparator;
 import javax.swing.JSlider;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
-import javax.swing.event.AncestorEvent;
-import javax.swing.event.AncestorListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.AbstractDocument;
@@ -74,10 +83,9 @@ public class InputDialog {
      */
     public JSlider addSlider(String label, int min, int max, int initialValue) {
         addLabel(label);
+        
         JSlider slider = new JSlider(min, max, initialValue);
-        panel.add(slider);
-
-        row++;
+        panel.add(slider, gbc);
 
         JTextField field = addField("Valor", String.valueOf(initialValue));
 
@@ -85,7 +93,8 @@ public class InputDialog {
 
         // Slider "para" Campo
         slider.addChangeListener(e -> {
-            if (updating[0]) return;
+            if (updating[0])
+                return;
             updating[0] = true;
             field.setText(String.valueOf(slider.getValue()));
             updating[0] = false;
@@ -94,7 +103,8 @@ public class InputDialog {
         // Campo "para" Slider
         field.getDocument().addDocumentListener(new DocumentListener() {
             private void update() {
-                if (updating[0]) return;
+                if (updating[0])
+                    return;
 
                 try {
                     updating[0] = true;
@@ -110,9 +120,11 @@ public class InputDialog {
             public void insertUpdate(DocumentEvent e) {
                 update();
             }
+
             public void removeUpdate(DocumentEvent e) {
                 update();
             }
+
             public void changedUpdate(DocumentEvent e) {
                 update();
             }
@@ -128,6 +140,7 @@ public class InputDialog {
      */
     public JTextField addField(String label, String defaultValue) {
         addLabel(label);
+
         JTextField field = new JTextField(defaultValue, 10);
         ((AbstractDocument) field.getDocument()).setDocumentFilter(new NumericFilter());
         field.addFocusListener(new FocusAdapter() {
@@ -139,8 +152,6 @@ public class InputDialog {
         panel.add(field, gbc);
         fields.add(field);
 
-        row++;
-
         return field;
     }
 
@@ -151,11 +162,10 @@ public class InputDialog {
      */
     public JComboBox<String> addCombo(String label, String... options) {
         addLabel(label);
+
         JComboBox<String> combo = new JComboBox<>(options);
         panel.add(combo, gbc);
         combos.add(combo);
-
-        row++;
 
         return combo;
     }
@@ -170,7 +180,7 @@ public class InputDialog {
 
         // Adiciona o rótulo ao diálogo na linha atual
         gbc.gridx = 0;
-        gbc.gridy = row;
+        gbc.gridy = row++;
         gbc.weightx = 0;
         panel.add(new JLabel(label), gbc);
 
@@ -179,74 +189,107 @@ public class InputDialog {
         gbc.weightx = 1;
     }
 
+    /***********************************************************************************************
+     * Cria e exibe o diálogo com os campos inseridos
+     ***********************************************************************************************/
     /**
      * Exibe o diálogo de entrada com múltiplos campos
      */
     public String[] show() {
-        // Define o foco automático no primeiro campo quando o diálogo aparecer
-        setInitialFocus();
+        JDialog dialog = new JDialog((JFrame) null, title, true);
+        dialog.setLayout(new BorderLayout());
 
-        while (true) {
-            int result = JOptionPane.showConfirmDialog(
-                    null,
-                    panel,
-                    title,
-                    JOptionPane.OK_CANCEL_OPTION,
-                    JOptionPane.PLAIN_MESSAGE);
+        // Painel central do diálogo
+        JPanel centerPanel = new JPanel(new BorderLayout());
+        centerPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-            if (result != JOptionPane.OK_OPTION)
-                return null;
+        centerPanel.add(panel, BorderLayout.CENTER);
 
-            // Array que armazenará os valores digitados
-            String[] values = new String[fields.size() + combos.size()];
+        // Separador do diálogo
+        centerPanel.add(new JSeparator(), BorderLayout.SOUTH);
 
-            int index = 0;
+        dialog.add(centerPanel, BorderLayout.CENTER);
 
-            // Percorre todos os campos de texto para validar os valores
-            for (int i = 0; i < fields.size(); i++) {
-                String value = fields.get(i).getText().trim();
+        // Painel de botões do diálogo
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JButton btnCancel = new JButton("✗ Cancelar");
+        btnCancel.setMnemonic(KeyEvent.VK_C);
 
-                if (!isNumeric(value)) {
-                    showValidationError(labels.get(i));
-                    focusField(fields.get(i));
-                    values = null;
-                    break;
+        JButton btnOk = new JButton("✓ OK");
+        btnOk.setMnemonic(KeyEvent.VK_O);
+
+        Dimension size = btnOk.getPreferredSize();
+        size = new Dimension(
+                Math.max(size.width, btnCancel.getPreferredSize().width),
+                Math.max(size.height, btnCancel.getPreferredSize().height));
+
+        btnOk.setPreferredSize(size);
+        btnCancel.setPreferredSize(size);
+
+        buttonPanel.add(btnCancel);
+        buttonPanel.add(btnOk);
+
+        dialog.add(buttonPanel, BorderLayout.SOUTH);
+
+        // Captura o resultado da aceitação
+        final String[][] result = new String[1][];
+
+        btnOk.addActionListener(e -> {
+            result[0] = collectValues();
+            if (result[0] != null) {
+                dialog.dispose();
+            }
+        });
+
+        btnCancel.addActionListener(e -> {
+            result[0] = null;
+            dialog.dispose();
+        });
+
+        dialog.pack();
+        dialog.setLocationRelativeTo(null);
+        dialog.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowOpened(WindowEvent e) {
+                if (!fields.isEmpty()) {
+                    JTextField first = fields.get(0);
+                    first.requestFocusInWindow();
+                    first.selectAll();
                 }
-
-                values[index++] = value;
             }
+        });
+        dialog.setVisible(true);
 
-            if (values == null)
-                continue;
-
-            for (JComboBox<String> combo : combos) {
-                values[index++] = (String) combo.getSelectedItem();
-            }
-
-            return values;
-        }
+        return result[0];
     }
 
     /**
-     * Define o foco automático no primeiro campo quando o diálogo aparecer
+     * Coleta os dados aceitos no diálogo
+     * 
+     * @return Lista de dados aceitos no diálogo
      */
-    private void setInitialFocus() {
-        if (fields.isEmpty())
-            return;
+    private String[] collectValues() {
+        String[] values = new String[fields.size() + combos.size()];
 
-        JTextField first = fields.get(0);
-        first.addAncestorListener(new AncestorListener() {
-            @Override
-            public void ancestorAdded(AncestorEvent event) {
-                event.getComponent().requestFocusInWindow();
+        int index = 0;
+
+        for (int i = 0; i < fields.size(); i++) {
+            String value = fields.get(i).getText().trim();
+
+            if (!isNumeric(value)) {
+                showValidationError(labels.get(i));
+                focusField(fields.get(i));
+                return null;
             }
 
-            public void ancestorRemoved(AncestorEvent event) {
-            }
+            values[index++] = value;
+        }
 
-            public void ancestorMoved(AncestorEvent event) {
-            }
-        });
+        for (JComboBox<String> combo : combos) {
+            values[index++] = (String) combo.getSelectedItem();
+        }
+
+        return values;
     }
 
     /**

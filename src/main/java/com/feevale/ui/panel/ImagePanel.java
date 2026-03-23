@@ -19,22 +19,29 @@ import javax.swing.BorderFactory;
 import com.feevale.ui.border.RoundedBorder;
 
 public class ImagePanel extends RoundedPanel {
+    // Cor do painel
+    private static final Color PANEL_COLOR = Color.BLACK;
+    // Cor da borda
+    private static final Color BORDER_COLOR = Color.DARK_GRAY;
+    // Cor do título da borda
+    private static final Color TITLE_BORDER_COLOR = Color.WHITE;
+
     /**
      * Construtor do painel de imagem
      *
      * @param title  Título exibido na borda do painel
-     * @param radius Raio de arredondamento dos cantos do painel
+     * @param radius Raio de arredondamento do painel
      */
     public ImagePanel(String title, int radius) {
-        super(radius, Color.BLACK);
+        super(PANEL_COLOR, radius);
         setLayout(new BorderLayout());
         setBorder(
                 BorderFactory.createTitledBorder(
-                        new RoundedBorder(radius, Color.DARK_GRAY, 2),
+                        new RoundedBorder(BORDER_COLOR, radius, 2),
                         title,
                         0,
                         0,
                         null,
-                        Color.WHITE));
+                        TITLE_BORDER_COLOR));
     }
 }

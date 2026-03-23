@@ -21,23 +21,26 @@ import java.awt.RenderingHints;
 import javax.swing.border.AbstractBorder;
 
 public class RoundedBorder extends AbstractBorder {
-    // Raio de arredondamento dos cantos da borda
-    private final int radius;
+    // Valor extra de espaçamento interno da borda
+    private static final int BORDER_EXTRA_INSET = 8;
+
     // Cor da borda
     private final Color color;
+    // Raio de arredondamento da borda
+    private final int radius;
     // Espessura da borda
     private final int thickness;
 
     /**
      * Construtor da borda arredondada
      *
-     * @param radius    Raio de arredondamento dos cantos da borda
      * @param color     Cor da borda
-     * @param thickness Espessura da borda em pixels
+     * @param radius    Raio de arredondamento da borda
+     * @param thickness Espessura da borda
      */
-    public RoundedBorder(int radius, Color color, int thickness) {
-        this.radius = radius;
+    public RoundedBorder(Color color, int radius, int thickness) {
         this.color = color;
+        this.radius = radius;
         this.thickness = thickness;
     }
 
@@ -77,9 +80,9 @@ public class RoundedBorder extends AbstractBorder {
     @Override
     public Insets getBorderInsets(Component c) {
         return new Insets(
-                thickness + 8,
-                thickness + 8,
-                thickness + 8,
-                thickness + 8);
+                thickness + BORDER_EXTRA_INSET,
+                thickness + BORDER_EXTRA_INSET,
+                thickness + BORDER_EXTRA_INSET,
+                thickness + BORDER_EXTRA_INSET);
     }
 }

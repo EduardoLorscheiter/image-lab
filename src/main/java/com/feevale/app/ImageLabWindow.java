@@ -9,7 +9,7 @@
 **===========================================================================
 */
 
-package com.feevale.ui.window;
+package com.feevale.app;
 
 import java.awt.Color;
 import java.awt.Cursor;
@@ -39,7 +39,6 @@ import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
 import javax.swing.border.CompoundBorder;
 
-import com.feevale.controller.ImageLabController;
 import com.feevale.model.HistoryItem;
 import com.feevale.ui.panel.GradientPanel;
 import com.feevale.ui.panel.ImagePanel;
@@ -106,7 +105,7 @@ public class ImageLabWindow extends JFrame {
     }
 
     /**
-     * Configura propriedades principais
+     * Configura as propriedades principais
      */
     private void configureWindow() {
         setDefaultCloseOperation(ImageLabWindow.EXIT_ON_CLOSE);
@@ -357,7 +356,7 @@ public class ImageLabWindow extends JFrame {
     }
 
     /**
-     * Cria o painel de histórico de imagens
+     * Cria o painel de histórico das imagens
      */
     private void createHistoryPanel() {
         historyPanel = new JPanel();
@@ -377,7 +376,7 @@ public class ImageLabWindow extends JFrame {
     /**
      * Limpa a área de trabalho, removendo as imagens e o histórico
      */
-    public void clearWorkspace() {
+    protected void clearWorkspace() {
         // Limpa o painel original
         originalImagePanel.removeAll();
         originalImagePanel.revalidate();
@@ -397,9 +396,9 @@ public class ImageLabWindow extends JFrame {
     /**
      * Habilita/Desabilita os itens de menu que dependem da existência de uma imagem
      * 
-     * @param enabled true para habilitar os itens de menu, false para desabilitar
+     * @param enabled True para habilitar os itens de menu, false para desabilitar
      */
-    public void updateMenuState(boolean enabled) {
+    protected void updateMenuState(boolean enabled) {
         for (JMenuItem item : imageDependentItems) {
             item.setEnabled(enabled);
         }
@@ -410,7 +409,7 @@ public class ImageLabWindow extends JFrame {
      * 
      * @param image Imagem a ser exibida no painel da imagem original
      */
-    public void setOriginalImage(BufferedImage image) {
+    protected void setOriginalImage(BufferedImage image) {
         if (image == null)
             return;
 
@@ -426,7 +425,7 @@ public class ImageLabWindow extends JFrame {
      * 
      * @param image Imagem a ser exibida no painel da imagem transformada
      */
-    public void setTransformedImage(BufferedImage image) {
+    protected void setTransformedImage(BufferedImage image) {
         if (image == null)
             return;
 
@@ -440,7 +439,7 @@ public class ImageLabWindow extends JFrame {
     /**
      * Reconstrói visualmente o histórico de imagens
      */
-    public void rebuildHistoryPanel(List<HistoryItem> history) {
+    protected void rebuildHistoryPanel(List<HistoryItem> history) {
         // Limpa o painel de histórico para reconstruí-lo
         historyPanel.removeAll();
 
@@ -450,7 +449,7 @@ public class ImageLabWindow extends JFrame {
             BufferedImage image = item.getImage();
             String operation = item.getOperation();
 
-            // Se já existe alguma imagem no histórico, adiciona seta entre as imagens
+            // Se já existe alguma imagem no histórico
             if (i > 0) {
                 historyPanel.add(createStyledLabel("  ➜  ", 18));
             }
@@ -477,24 +476,27 @@ public class ImageLabWindow extends JFrame {
 
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    if (e.getButton() == MouseEvent.BUTTON1) {
-                        imageLabController.openHistoryImage(index);
-                    }
-
-                    if (e.getButton() == MouseEvent.BUTTON3) {
-                        JPopupMenu popup = new JPopupMenu();
-                        JMenuItem loadItem = new JMenuItem("Carregar imagem...");
-                        loadItem.addActionListener(ev -> {
+                    switch (e.getButton()) {
+                        case MouseEvent.BUTTON1:
                             imageLabController.openHistoryImage(index);
-                        });
-                        JMenuItem saveItem = new JMenuItem("Salvar imagem...");
-                        saveItem.addActionListener(ev -> {
-                            BufferedImage image = history.get(index).getImage();
-                            imageLabController.saveHistoryImage(image);
-                        });
-                        popup.add(loadItem);
-                        popup.add(saveItem);
-                        popup.show(thumbnail, e.getX(), e.getY());
+                            break;
+                        case MouseEvent.BUTTON3:
+                            JPopupMenu popup = new JPopupMenu();
+                            JMenuItem loadItem = new JMenuItem("Carregar imagem...");
+                            loadItem.addActionListener(ev -> {
+                                imageLabController.openHistoryImage(index);
+                            });
+                            JMenuItem saveItem = new JMenuItem("Salvar imagem...");
+                            saveItem.addActionListener(ev -> {
+                                BufferedImage image = history.get(index).getImage();
+                                imageLabController.saveHistoryImage(image);
+                            });
+                            popup.add(loadItem);
+                            popup.add(saveItem);
+                            popup.show(thumbnail, e.getX(), e.getY());
+                            break;
+                        default:
+                            break;
                     }
                 }
             });
@@ -502,7 +504,6 @@ public class ImageLabWindow extends JFrame {
             // Container para miniatura + nome da operação
             JPanel thumbContainer = new JPanel(new BorderLayout());
             thumbContainer.setOpaque(false);
-
             thumbContainer.add(thumbnail, BorderLayout.CENTER);
             JLabel label = createStyledLabel(operation, 11);
             label.setHorizontalAlignment(JLabel.CENTER);
