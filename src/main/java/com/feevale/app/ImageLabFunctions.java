@@ -105,8 +105,11 @@ public class ImageLabFunctions {
         return false;
     }
 
-    public void about(BufferedImage originalImage) {
-        showMessage("Sobre");
+    /**
+     * Exibe uma descrição com a explicação do sistema
+     */
+    public void about() {
+        new ImageLabAbout(parent).setVisible(true);
     }
 
     /***********************************************************************************************
@@ -373,10 +376,10 @@ public class ImageLabFunctions {
      * 
      * Obs.: Se o contraste for 1, o contraste não é alterado
      * Obs.: Se o brilho for 0, o brilho não é alterado
-     *  
+     * 
      * @param originalImage Imagem original que será transformada
-     * @param contrast      Fator de contraste 
-     * @param brightness    Valor de brilho 
+     * @param contrast      Fator de contraste
+     * @param brightness    Valor de brilho
      * @return Imagem transformada
      */
     public BufferedImage applyContrastBrightness(BufferedImage originalImage, double contrast, int brightness) {

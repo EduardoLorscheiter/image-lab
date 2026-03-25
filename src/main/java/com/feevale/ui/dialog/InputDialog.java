@@ -41,6 +41,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.AbstractDocument;
 
+import com.feevale.util.Constant;
 import com.feevale.util.NumericFilter;
 
 public class InputDialog {
@@ -83,7 +84,7 @@ public class InputDialog {
      */
     public JSlider addSlider(String label, int min, int max, int initialValue) {
         addLabel(label);
-        
+
         JSlider slider = new JSlider(min, max, initialValue);
         panel.add(slider, gbc);
 
@@ -196,7 +197,8 @@ public class InputDialog {
      * Exibe o diálogo de entrada com múltiplos campos
      */
     public String[] show() {
-        JDialog dialog = new JDialog((JFrame) null, title, true);
+        JDialog dialog = new JDialog((JFrame) null, Constant.SYSTEM_NAME + " - " + title, true);
+        dialog.setIconImage(Constant.systemIcon);
         dialog.setLayout(new BorderLayout());
 
         // Painel central do diálogo

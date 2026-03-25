@@ -85,7 +85,7 @@ public class ImageLabController {
     }
 
     /**
-     * Ao selecionar o menu "Resetar imagem"
+     * Ao selecionar o menu "Resetar"
      */
     public void selectedResetItem() {
         initialize(false);
@@ -95,7 +95,14 @@ public class ImageLabController {
      * Ao selecionar o menu "Sobre"
      */
     public void selectedAboutItem() {
-        imageLabFunctions.about(originalImage);
+        imageLabFunctions.about();
+    }
+
+    /**
+     * Ao selecionar o menu "Sair"
+     */
+    public void selectedExitItem() {
+        System.exit(0);
     }
 
     /***********************************************************************************************

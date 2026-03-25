@@ -42,6 +42,7 @@ import javax.swing.border.CompoundBorder;
 import com.feevale.model.HistoryItem;
 import com.feevale.ui.panel.GradientPanel;
 import com.feevale.ui.panel.ImagePanel;
+import com.feevale.util.Constant;
 
 public class ImageLabWindow extends JFrame {
     // Dimensões da janela
@@ -109,7 +110,8 @@ public class ImageLabWindow extends JFrame {
      */
     private void configureWindow() {
         setDefaultCloseOperation(ImageLabWindow.EXIT_ON_CLOSE);
-        setTitle("ImageLab - Processamento Digital de Imagens");
+        setTitle(Constant.SYSTEM_NAME + " - Sistema de Processamento Digital de Imagens");
+        setIconImage(Constant.systemIcon);
         setResizable(true);
         pack();
         setMinimumSize(new Dimension(WINDOW_WIDTH, WINDOW_HEIGHT));
@@ -159,7 +161,7 @@ public class ImageLabWindow extends JFrame {
 
         JMenuItem openItem = new JMenuItem("Abrir imagem");
         JMenuItem saveItem = new JMenuItem("Salvar imagem");
-        JMenuItem resetItem = new JMenuItem("Resetar imagem");
+        JMenuItem resetItem = new JMenuItem("Resetar");
         JMenuItem aboutItem = new JMenuItem("Sobre");
         JMenuItem exitItem = new JMenuItem("Sair");
 
@@ -169,7 +171,6 @@ public class ImageLabWindow extends JFrame {
 
         imageDependentItems.add(saveItem);
         imageDependentItems.add(resetItem);
-        imageDependentItems.add(aboutItem);
 
         fileMenu.add(openItem);
         fileMenu.add(saveItem);
@@ -183,7 +184,7 @@ public class ImageLabWindow extends JFrame {
         saveItem.addActionListener(e -> imageLabController.selectedSaveItem());
         resetItem.addActionListener(e -> imageLabController.selectedResetItem());
         aboutItem.addActionListener(e -> imageLabController.selectedAboutItem());
-        exitItem.addActionListener(e -> System.exit(0));
+        exitItem.addActionListener(e -> imageLabController.selectedExitItem());
     }
 
     /**
@@ -335,7 +336,7 @@ public class ImageLabWindow extends JFrame {
      */
     private void createAuthorsPanel() {
         JPanel authorsPanel = new GradientPanel(DEGRADE_2_COLOR, DEGRADE_1_COLOR);
-        authorsPanel.add(createStyledLabel("Autor: Eduardo Lorscheiter (0401876)", 14));
+        authorsPanel.add(createStyledLabel(Constant.AUTHOR_NAME, 14));
         add(authorsPanel, BorderLayout.NORTH);
     }
 
