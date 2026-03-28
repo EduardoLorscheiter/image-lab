@@ -12,6 +12,7 @@
 package com.feevale.ui.dialog;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
@@ -24,6 +25,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -45,6 +47,10 @@ import com.feevale.util.Constant;
 import com.feevale.util.NumericFilter;
 
 public class InputDialog {
+    // Cores para o diálogo
+    private static final Color DIALOG_BACKGROUND_COLOR = Color.DARK_GRAY;
+    private static final Color DIALOG_FOREGROUND_COLOR = Color.WHITE;
+
     // Título do diálogo
     private String title;
     // Painel do diálogo
@@ -71,6 +77,7 @@ public class InputDialog {
         this.title = title;
 
         panel = new JPanel(new GridBagLayout());
+        panel.setBackground(DIALOG_BACKGROUND_COLOR);
 
         gbc = new GridBagConstraints();
         gbc.insets = new Insets(5, 5, 5, 5);
@@ -80,28 +87,38 @@ public class InputDialog {
     /**
      * Adiciona um campo slider no diálogo
      * 
-     * @param label Rótulo do campo
+     * Obs.: Cria um campo de texto vinculado ao slider
+     * 
+     * @param label        Rótulo do campo
+     * @param min          Valor mínimo para o slider
+     * @param max          Valor máximo para o slider
+     * @param initialValue Valor inicial do slider
+     * @param scale        Proporção entre o slider e o campo de texto
      */
-    public JSlider addSlider(String label, int min, int max, int initialValue) {
+    public SliderField addSlider(String label, int min, int max, int initialValue, double scale) {
         addLabel(label);
 
         JSlider slider = new JSlider(min, max, initialValue);
+        slider.setBackground(DIALOG_BACKGROUND_COLOR);
+        slider.setForeground(DIALOG_FOREGROUND_COLOR);
         panel.add(slider, gbc);
 
-        JTextField field = addField("Valor", String.valueOf(initialValue));
+        JTextField field = addField("Valor", String.valueOf(initialValue * scale));
 
         final boolean[] updating = { false };
 
-        // Slider "para" Campo
+        // Slider -> Campo
         slider.addChangeListener(e -> {
             if (updating[0])
                 return;
+
             updating[0] = true;
-            field.setText(String.valueOf(slider.getValue()));
+            double value = slider.getValue() * scale;
+            field.setText(String.format(Locale.US, "%.4f", value));
             updating[0] = false;
         });
 
-        // Campo "para" Slider
+        // Campo -> Slider
         field.getDocument().addDocumentListener(new DocumentListener() {
             private void update() {
                 if (updating[0])
@@ -109,9 +126,10 @@ public class InputDialog {
 
                 try {
                     updating[0] = true;
-                    int value = Integer.parseInt(field.getText());
-                    value = Math.max(min, Math.min(max, value));
-                    slider.setValue(value);
+                    double value = Double.parseDouble(field.getText());
+                    int intValue = (int) Math.round(value / scale);
+                    intValue = Math.max(min, Math.min(max, intValue));
+                    slider.setValue(intValue);
                 } catch (NumberFormatException ignored) {
                 } finally {
                     updating[0] = false;
@@ -131,18 +149,25 @@ public class InputDialog {
             }
         });
 
-        return slider;
+        return new SliderField(slider, field, scale);
     }
 
     /**
      * Adiciona um campo de texto no diálogo
      * 
-     * @param label Rótulo do campo
+     * @param label        Rótulo do campo
+     * @param defaultValue Valor default do campo de texto
      */
     public JTextField addField(String label, String defaultValue) {
         addLabel(label);
 
         JTextField field = new JTextField(defaultValue, 10);
+        field.setBackground(Color.GRAY);
+        field.setForeground(DIALOG_FOREGROUND_COLOR);
+        field.setCaretColor(DIALOG_FOREGROUND_COLOR);
+        field.setSelectionColor(Color.LIGHT_GRAY);
+        field.setSelectedTextColor(Color.BLACK);
+        field.setBorder(BorderFactory.createLineBorder(Color.BLACK));
         ((AbstractDocument) field.getDocument()).setDocumentFilter(new NumericFilter());
         field.addFocusListener(new FocusAdapter() {
             @Override
@@ -183,7 +208,9 @@ public class InputDialog {
         gbc.gridx = 0;
         gbc.gridy = row++;
         gbc.weightx = 0;
-        panel.add(new JLabel(label), gbc);
+        JLabel jLabel = new JLabel(label);
+        jLabel.setForeground(DIALOG_FOREGROUND_COLOR);
+        panel.add(jLabel, gbc);
 
         // Prepara o GridBag para adicionar o campo aceitável
         gbc.gridx = 1;
@@ -200,10 +227,12 @@ public class InputDialog {
         JDialog dialog = new JDialog((JFrame) null, Constant.SYSTEM_NAME + " - " + title, true);
         dialog.setIconImage(Constant.systemIcon);
         dialog.setLayout(new BorderLayout());
+        dialog.setBackground(DIALOG_BACKGROUND_COLOR);
 
         // Painel central do diálogo
         JPanel centerPanel = new JPanel(new BorderLayout());
         centerPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        centerPanel.setBackground(DIALOG_BACKGROUND_COLOR);
 
         centerPanel.add(panel, BorderLayout.CENTER);
 
@@ -214,11 +243,18 @@ public class InputDialog {
 
         // Painel de botões do diálogo
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        buttonPanel.setBackground(DIALOG_BACKGROUND_COLOR);
         JButton btnCancel = new JButton("✗ Cancelar");
         btnCancel.setMnemonic(KeyEvent.VK_C);
+        btnCancel.setBackground(new Color(60, 63, 65));
+        btnCancel.setForeground(DIALOG_FOREGROUND_COLOR);
+        btnCancel.setFocusPainted(false);
 
         JButton btnOk = new JButton("✓ OK");
         btnOk.setMnemonic(KeyEvent.VK_O);
+        btnOk.setBackground(new Color(60, 63, 65));
+        btnOk.setForeground(DIALOG_FOREGROUND_COLOR);
+        btnOk.setFocusPainted(false);
 
         Dimension size = btnOk.getPreferredSize();
         size = new Dimension(

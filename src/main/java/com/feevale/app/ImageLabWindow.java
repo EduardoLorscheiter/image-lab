@@ -268,9 +268,9 @@ public class ImageLabWindow extends JFrame {
         grayscaleItem.addActionListener(e -> imageLabController.selectedGrayscaleItem(grayscaleItem.getText()));
         brightnessItem.addActionListener(e -> imageLabController.selectedBrightnessItem(brightnessItem.getText()));
         contrastItem.addActionListener(e -> imageLabController.selectedContrastItem(contrastItem.getText()));
-        passLowItem.addActionListener(e -> imageLabController.selectedGrayscaleItem(passLowItem.getText()));
-        passHighItem.addActionListener(e -> imageLabController.selectedGrayscaleItem(passHighItem.getText()));
-        thresholdItem.addActionListener(e -> imageLabController.selectedGrayscaleItem(thresholdItem.getText()));
+        passLowItem.addActionListener(e -> imageLabController.selectedPassLowItem(passLowItem.getText()));
+        passHighItem.addActionListener(e -> imageLabController.selectedPassHighItem(passHighItem.getText()));
+        thresholdItem.addActionListener(e -> imageLabController.selectedThresholdItem(thresholdItem.getText()));
     }
 
     /**

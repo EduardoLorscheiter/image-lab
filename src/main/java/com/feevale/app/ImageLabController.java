@@ -16,13 +16,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.JComboBox;
-import javax.swing.JSlider;
-import javax.swing.JTextField;
+import javax.swing.event.ChangeListener;
 
 import com.feevale.model.HistoryItem;
 import com.feevale.ui.dialog.InputDialog;
+import com.feevale.ui.dialog.SliderField;
 
 public class ImageLabController {
+    // Valores de escala para as funções
+    private static final double SCALE_1 = 1.0;
+    private static final double SCALE_01 = 0.1;
+    private static final double SCALE_001 = 0.01;
+    private static final double SCALE_00001 = 0.0001;
+
     // Referência para a janela principal
     private ImageLabWindow imageLabWindow;
     // Funções de manipulação de imagens
@@ -115,35 +121,27 @@ public class ImageLabController {
      */
     public void selectedTranslateItem(String menuName) {
         BufferedImage baseImage = transformedImage;
-        int width = baseImage.getWidth();
-        int height = baseImage.getHeight();
+        int height = baseImage.getHeight() * 10;
+        int width = baseImage.getWidth() * 10;
 
         InputDialog translateDialog = new InputDialog(menuName);
-        JSlider sliderX = translateDialog.addSlider("Deslocamento X", -width, width, 0);
-        JSlider sliderY = translateDialog.addSlider("Deslocamento Y", -height, height, 0);
-        sliderX.addChangeListener(e -> {
-            double x = sliderX.getValue();
-            double y = sliderY.getValue();
-            BufferedImage preview = imageLabFunctions.translate(baseImage, y, x);
-            imageLabWindow.setTransformedImage(preview);
-        });
-        sliderY.addChangeListener(e -> {
-            double x = sliderX.getValue();
-            double y = sliderY.getValue();
-            BufferedImage preview = imageLabFunctions.translate(baseImage, y, x);
-            imageLabWindow.setTransformedImage(preview);
-        });
-        String[] values = translateDialog.show();
+        SliderField xSlider = translateDialog.addSlider("Deslocamento X", -height, height, 0, SCALE_01);
+        SliderField ySlider = translateDialog.addSlider("Deslocamento Y", -width, width, 0, SCALE_01);
+        ChangeListener preview = e -> {
+            double displacementX = xSlider.getDouble();
+            double displacementY = ySlider.getDouble();
+            BufferedImage previewImg = imageLabFunctions.translate(baseImage, displacementX, displacementY);
+            imageLabWindow.setTransformedImage(previewImg);
+        };
+        xSlider.addChangeListener(preview);
+        ySlider.addChangeListener(preview);
 
-        if (values == null) {
-            imageLabWindow.setTransformedImage(baseImage);
+        if (cancelled(translateDialog.show(), baseImage))
             return;
-        }
 
-        double x = sliderX.getValue();
-        double y = sliderY.getValue();
-
-        applyOperation(imageLabFunctions.translate(baseImage, y, x), menuName);
+        double displacementX = xSlider.getDouble();
+        double displacementY = ySlider.getDouble();
+        applyOperation(imageLabFunctions.translate(baseImage, displacementX, displacementY), menuName);
     }
 
     /**
@@ -155,22 +153,19 @@ public class ImageLabController {
         BufferedImage baseImage = transformedImage;
 
         InputDialog rotateDialog = new InputDialog(menuName);
-        JSlider slider = rotateDialog.addSlider("Ângulo", 0, 360, 0);
-        slider.addChangeListener(e -> {
-            double angle = slider.getValue();
-            BufferedImage preview = imageLabFunctions.rotate(baseImage, angle);
-            imageLabWindow.setTransformedImage(preview);
-        });
-        String[] values = rotateDialog.show();
+        SliderField angleSlider = rotateDialog.addSlider("Ângulo", 0, 3600, 0, SCALE_01);
+        ChangeListener preview = e -> {
+            double angle = angleSlider.getDouble();
+            BufferedImage previewImg = imageLabFunctions.rotate(baseImage, angle);
+            imageLabWindow.setTransformedImage(previewImg);
+        };
+        angleSlider.addChangeListener(preview);
 
-        if (values == null) {
-            imageLabWindow.setTransformedImage(baseImage);
+        if (cancelled(rotateDialog.show(), baseImage))
             return;
-        }
 
-        double angleFinal = slider.getValue();
-
-        applyOperation(imageLabFunctions.rotate(baseImage, angleFinal), menuName);
+        double angle = angleSlider.getDouble();
+        applyOperation(imageLabFunctions.rotate(baseImage, angle), menuName);
     }
 
     /**
@@ -197,18 +192,26 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedScaleItem(String menuName) {
-        InputDialog scaleDialog = new InputDialog(menuName);
-        scaleDialog.addField("Fator de largura", "0");
-        scaleDialog.addField("Fator de altura", "0");
-        String[] values = scaleDialog.show();
+        BufferedImage baseImage = transformedImage;
 
-        if (values == null)
+        InputDialog scaleDialog = new InputDialog(menuName);
+        SliderField xSlider = scaleDialog.addSlider("Fator de largura", 1, 500, 100, SCALE_001);
+        SliderField ySlider = scaleDialog.addSlider("Fator de altura", 1, 500, 100, SCALE_001);
+        ChangeListener preview = e -> {
+            double proportionX = xSlider.getDouble();
+            double proportionY = ySlider.getDouble();
+            BufferedImage previewImg = imageLabFunctions.scale(baseImage, proportionX, proportionY);
+            imageLabWindow.setTransformedImage(previewImg);
+        };
+        xSlider.addChangeListener(preview);
+        ySlider.addChangeListener(preview);
+
+        if (cancelled(scaleDialog.show(), baseImage))
             return;
 
-        double widthScale = values[0].isEmpty() ? 0 : Double.parseDouble(values[0]);
-        double heightScale = values[1].isEmpty() ? 0 : Double.parseDouble(values[1]);
-
-        applyOperation(imageLabFunctions.scale(transformedImage, widthScale, heightScale), menuName);
+        double proportionX = xSlider.getDouble();
+        double proportionY = ySlider.getDouble();
+        applyOperation(imageLabFunctions.scale(baseImage, proportionX, proportionY), menuName);
     }
 
     /***********************************************************************************************
@@ -220,52 +223,55 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedGrayscaleItem(String menuName) {
+        BufferedImage baseImage = transformedImage;
+
         InputDialog grayscaleDialog = new InputDialog(menuName);
         String[] options = { "1-Média", "2-Ponderado (Sistema)", "3-Personalizado" };
         JComboBox<String> method = grayscaleDialog.addCombo("Método", options);
+        SliderField rSlider = grayscaleDialog.addSlider("Peso R", 0, 10000, 0, SCALE_00001);
+        SliderField gSlider = grayscaleDialog.addSlider("Peso G", 0, 10000, 0, SCALE_00001);
+        SliderField bSlider = grayscaleDialog.addSlider("Peso B", 0, 10000, 0, SCALE_00001);
+        ChangeListener preview = e -> {
+            double weightR = rSlider.getDouble();
+            double weightG = gSlider.getDouble();
+            double weightB = bSlider.getDouble();
+            BufferedImage previewImg = imageLabFunctions.grayscale(baseImage, weightR, weightG, weightB);
+            imageLabWindow.setTransformedImage(previewImg);
+        };
+        rSlider.addChangeListener(preview);
+        gSlider.addChangeListener(preview);
+        bSlider.addChangeListener(preview);
 
-        JTextField r = grayscaleDialog.addField("Peso R", "0.0");
-        JTextField g = grayscaleDialog.addField("Peso G", "0.0");
-        JTextField b = grayscaleDialog.addField("Peso B", "0.0");
-        r.setEnabled(false);
-        g.setEnabled(false);
-        b.setEnabled(false);
+        setSlidersEnabled(false, rSlider, gSlider, bSlider);
 
         method.addActionListener(ev -> {
             switch (method.getSelectedIndex()) {
                 case 0:
-                    r.setEnabled(false);
-                    g.setEnabled(false);
-                    b.setEnabled(false);
-                    r.setText("0.0");
-                    g.setText("0.0");
-                    b.setText("0.0");
+                    setSlidersEnabled(false, rSlider, gSlider, bSlider);
+                    rSlider.setValue(0);
+                    gSlider.setValue(0);
+                    bSlider.setValue(0);
                     break;
                 case 1:
-                    r.setEnabled(false);
-                    g.setEnabled(false);
-                    b.setEnabled(false);
-                    r.setText("0.2125");
-                    g.setText("0.7154");
-                    b.setText("0.7154");
+                    setSlidersEnabled(false, rSlider, gSlider, bSlider);
+                    rSlider.setValue(0.2125);
+                    gSlider.setValue(0.7154);
+                    bSlider.setValue(0.0721);
                     break;
                 default:
-                    r.setEnabled(true);
-                    g.setEnabled(true);
-                    b.setEnabled(true);
+                    setSlidersEnabled(true, rSlider, gSlider, bSlider);
                     break;
             }
         });
-        String[] values = grayscaleDialog.show();
+        method.setSelectedIndex(0);
 
-        if (values == null)
+        if (cancelled(grayscaleDialog.show(), baseImage))
             return;
 
-        double weightR = values[0].isEmpty() ? 0 : Double.parseDouble(values[0]);
-        double weightG = values[1].isEmpty() ? 0 : Double.parseDouble(values[1]);
-        double weightB = values[2].isEmpty() ? 0 : Double.parseDouble(values[2]);
-
-        applyOperation(imageLabFunctions.grayscale(transformedImage, weightR, weightG, weightB), menuName);
+        double weightR = rSlider.getDouble();
+        double weightG = gSlider.getDouble();
+        double weightB = bSlider.getDouble();
+        applyOperation(imageLabFunctions.grayscale(baseImage, weightR, weightG, weightB), menuName);
     }
 
     /**
@@ -276,23 +282,20 @@ public class ImageLabController {
     public void selectedBrightnessItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog dialog = new InputDialog(menuName);
-        JSlider slider = dialog.addSlider("Brilho", -255, 255, 0);
-        slider.addChangeListener(e -> {
-            int brightness = slider.getValue();
-            BufferedImage preview = imageLabFunctions.brightness(baseImage, brightness);
-            imageLabWindow.setTransformedImage(preview);
-        });
-        String[] result = dialog.show();
+        InputDialog brightnessDialog = new InputDialog(menuName);
+        SliderField brightnessSlider = brightnessDialog.addSlider("Brilho", -255, 255, 0, SCALE_1);
+        ChangeListener preview = e -> {
+            int brightness = brightnessSlider.getInt();
+            BufferedImage previewImg = imageLabFunctions.brightness(baseImage, brightness);
+            imageLabWindow.setTransformedImage(previewImg);
+        };
+        brightnessSlider.addChangeListener(preview);
 
-        if (result == null) {
-            imageLabWindow.setTransformedImage(baseImage);
+        if (cancelled(brightnessDialog.show(), baseImage))
             return;
-        }
 
-        int finalBrightness = slider.getValue();
-
-        applyOperation(imageLabFunctions.brightness(baseImage, finalBrightness), menuName);
+        int brightness = brightnessSlider.getInt();
+        applyOperation(imageLabFunctions.brightness(baseImage, brightness), menuName);
     }
 
     /**
@@ -303,23 +306,20 @@ public class ImageLabController {
     public void selectedContrastItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog dialog = new InputDialog(menuName);
-        JSlider slider = dialog.addSlider("Contraste", 0, 300, 100);
-        slider.addChangeListener(e -> {
-            double contrast = slider.getValue() / 100.0;
-            BufferedImage preview = imageLabFunctions.contrast(baseImage, contrast);
-            imageLabWindow.setTransformedImage(preview);
-        });
-        String[] result = dialog.show();
+        InputDialog contrastDialog = new InputDialog(menuName);
+        SliderField contrastSlider = contrastDialog.addSlider("Contraste", 0, 300, 100, SCALE_001);
+        ChangeListener preview = e -> {
+            double contrast = contrastSlider.getDouble();
+            BufferedImage previewImg = imageLabFunctions.contrast(baseImage, contrast);
+            imageLabWindow.setTransformedImage(previewImg);
+        };
+        contrastSlider.addChangeListener(preview);
 
-        if (result == null) {
-            imageLabWindow.setTransformedImage(baseImage);
+        if (cancelled(contrastDialog.show(), baseImage))
             return;
-        }
 
-        double finalContrast = slider.getValue() / 100.0;
-
-        applyOperation(imageLabFunctions.contrast(baseImage, finalContrast), menuName);
+        double contrast = contrastSlider.getDouble();
+        applyOperation(imageLabFunctions.contrast(baseImage, contrast), menuName);
     }
 
     /**
@@ -496,5 +496,35 @@ public class ImageLabController {
      */
     public void saveHistoryImage(BufferedImage image) {
         imageLabFunctions.saveImage(image);
+    }
+
+    /**
+     * Verifica se o diálogo foi cancelado e restaura a imagem original, caso
+     * necessário
+     * 
+     * @param values    Valores retornados pelo diálogo
+     * @param baseImage Imagem original que deve ser restaurada em caso de
+     *                  cancelamento
+     * @return True se o diálogo foi cancelado e a imagem foi restaurada, false caso
+     *         contrário
+     */
+    private boolean cancelled(String[] values, BufferedImage baseImage) {
+        if (values == null) {
+            imageLabWindow.setTransformedImage(baseImage);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Habilita/Desabilita sliders
+     * 
+     * @param enabled True para habilitar os sliders, false para desabilitar
+     * @param sliders Sliders a serem habilitados/desabilitados
+     */
+    private void setSlidersEnabled(boolean enabled, SliderField... sliders) {
+        for (SliderField s : sliders) {
+            s.setEnabled(enabled);
+        }
     }
 }
