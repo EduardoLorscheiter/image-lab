@@ -38,7 +38,7 @@ public class ImageLabAbout extends JDialog {
 
         public ImageLabAbout(JFrame parent) {
                 super(parent, Constant.SYSTEM_NAME + " - Sobre", true);
-                setIconImage(Constant.systemIcon);
+                setIconImage(Constant.SYSTEM_ICON);
                 setLocationRelativeTo(parent);
                 setLayout(new BorderLayout(10, 10));
                 getContentPane().setBackground(ABOUT_BACKGROUND_COLOR);
@@ -50,9 +50,9 @@ public class ImageLabAbout extends JDialog {
 
                 // Imagem do sistema
                 JLabel imageLabel = new JLabel();
-                if (Constant.systemIcon != null) {
+                if (Constant.SYSTEM_ICON != null) {
                         imageLabel.setIcon(new ImageIcon(
-                                        Constant.systemIcon.getScaledInstance(120, 120, Image.SCALE_SMOOTH)));
+                                        Constant.SYSTEM_ICON.getScaledInstance(120, 120, Image.SCALE_SMOOTH)));
                 }
                 imageLabel.setHorizontalAlignment(JLabel.CENTER);
                 imageLabel.setVerticalAlignment(JLabel.CENTER);

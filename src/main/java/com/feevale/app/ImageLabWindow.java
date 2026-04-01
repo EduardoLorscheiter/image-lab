@@ -111,7 +111,7 @@ public class ImageLabWindow extends JFrame {
     private void configureWindow() {
         setDefaultCloseOperation(ImageLabWindow.EXIT_ON_CLOSE);
         setTitle(Constant.SYSTEM_NAME + " - Sistema de Processamento Digital de Imagens");
-        setIconImage(Constant.systemIcon);
+        setIconImage(Constant.SYSTEM_ICON);
         setResizable(true);
         pack();
         setMinimumSize(new Dimension(WINDOW_WIDTH, WINDOW_HEIGHT));
@@ -395,7 +395,7 @@ public class ImageLabWindow extends JFrame {
     }
 
     /**
-     * Habilita/Desabilita os itens de menu que dependem da existência de uma imagem
+     * Habilita ou desabilita os itens de menu que dependem da existência de uma imagem
      * 
      * @param enabled True para habilitar os itens de menu, false para desabilitar
      */

@@ -15,6 +15,8 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -30,6 +32,7 @@ import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -41,6 +44,7 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.plaf.basic.BasicSliderUI;
 import javax.swing.text.AbstractDocument;
 
 import com.feevale.util.Constant;
@@ -67,6 +71,8 @@ public class InputDialog {
     private List<JComboBox<String>> combos = new ArrayList<>();
     // Lista de labels dos campos do diálogo
     private List<String> labels = new ArrayList<>();
+    // Lista de componentes para controle do foco no diálogo
+    private List<JComponent> focusOrder = new ArrayList<>();
 
     /**
      * Inicializa o diálogo de entrada com múltiplos campos
@@ -85,24 +91,17 @@ public class InputDialog {
     }
 
     /**
-     * Adiciona um campo slider no diálogo
-     * 
-     * Obs.: Cria um campo de texto vinculado ao slider
+     * Adiciona um campo slider associado a um campo de texto no diálogo
      * 
      * @param label        Rótulo do campo
      * @param min          Valor mínimo para o slider
      * @param max          Valor máximo para o slider
      * @param initialValue Valor inicial do slider
-     * @param scale        Proporção entre o slider e o campo de texto
+     * @param scale        Escala de conversão entre o slider e o campo de texto
+     * @return Objeto SliderField para manipulação do slider e do campo de texto
      */
-    public SliderField addSlider(String label, int min, int max, int initialValue, double scale) {
-        addLabel(label);
-
-        JSlider slider = new JSlider(min, max, initialValue);
-        slider.setBackground(DIALOG_BACKGROUND_COLOR);
-        slider.setForeground(DIALOG_FOREGROUND_COLOR);
-        panel.add(slider, gbc);
-
+    public SliderField addSliderField(String label, int min, int max, int initialValue, double scale) {
+        JSlider slider = addSlider(label, min, max, initialValue);
         JTextField field = addField("Valor", String.valueOf(initialValue * scale));
 
         final boolean[] updating = { false };
@@ -153,15 +152,60 @@ public class InputDialog {
     }
 
     /**
+     * Adiciona um campo slider no diálogo
+     * 
+     * @param label        Rótulo do campo
+     * @param min          Valor mínimo para o slider
+     * @param max          Valor máximo para o slider
+     * @param initialValue Valor inicial do slider
+     * @return Objeto JSlider para manipulação do slider
+     */
+    public JSlider addSlider(String label, int min, int max, int initialValue) {
+        addLabel(label);
+
+        JSlider slider = new JSlider(min, max, initialValue);
+        slider.setOpaque(false);
+        slider.setUI(new BasicSliderUI(slider) {
+            @Override
+            public void paint(Graphics g, JComponent c) {
+                paintTrack(g);
+                paintThumb(g);
+            }
+
+            @Override
+            public void paintTrack(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g;
+
+                int cy = (trackRect.height / 2) - 2;
+                int trackY = trackRect.y + cy;
+
+                // Parte "vazia"
+                g2.setColor(Color.GRAY);
+                g2.fillRect(trackRect.x, trackY, trackRect.width, 4);
+
+                // Parte "preenchida"
+                g2.setColor(Color.WHITE);
+                int filled = thumbRect.x - trackRect.x;
+                g2.fillRect(trackRect.x, trackY, filled, 4);
+            }
+        });
+        panel.add(slider, gbc);
+        focusOrder.add(slider);
+
+        return slider;
+    }
+
+    /**
      * Adiciona um campo de texto no diálogo
      * 
      * @param label        Rótulo do campo
-     * @param defaultValue Valor default do campo de texto
+     * @param initialValue Valor inicial do campo de texto
+     * @return Objeto JTextField para manipulação do campo de texto
      */
-    public JTextField addField(String label, String defaultValue) {
+    public JTextField addField(String label, String initialValue) {
         addLabel(label);
 
-        JTextField field = new JTextField(defaultValue, 10);
+        JTextField field = new JTextField(initialValue, 10);
         field.setBackground(Color.GRAY);
         field.setForeground(DIALOG_FOREGROUND_COLOR);
         field.setCaretColor(DIALOG_FOREGROUND_COLOR);
@@ -177,6 +221,7 @@ public class InputDialog {
         });
         panel.add(field, gbc);
         fields.add(field);
+        focusOrder.add(field);
 
         return field;
     }
@@ -192,6 +237,7 @@ public class InputDialog {
         JComboBox<String> combo = new JComboBox<>(options);
         panel.add(combo, gbc);
         combos.add(combo);
+        focusOrder.add(combo);
 
         return combo;
     }
@@ -225,7 +271,7 @@ public class InputDialog {
      */
     public String[] show() {
         JDialog dialog = new JDialog((JFrame) null, Constant.SYSTEM_NAME + " - " + title, true);
-        dialog.setIconImage(Constant.systemIcon);
+        dialog.setIconImage(Constant.SYSTEM_ICON);
         dialog.setLayout(new BorderLayout());
         dialog.setBackground(DIALOG_BACKGROUND_COLOR);
 
@@ -237,7 +283,9 @@ public class InputDialog {
         centerPanel.add(panel, BorderLayout.CENTER);
 
         // Separador do diálogo
-        centerPanel.add(new JSeparator(), BorderLayout.SOUTH);
+        JSeparator separator = new JSeparator();
+        separator.setForeground(DIALOG_FOREGROUND_COLOR);
+        centerPanel.add(separator, BorderLayout.SOUTH);
 
         dialog.add(centerPanel, BorderLayout.CENTER);
 
@@ -289,10 +337,12 @@ public class InputDialog {
         dialog.addWindowListener(new WindowAdapter() {
             @Override
             public void windowOpened(WindowEvent e) {
-                if (!fields.isEmpty()) {
-                    JTextField first = fields.get(0);
+                if (!focusOrder.isEmpty()) {
+                    JComponent first = focusOrder.get(0);
                     first.requestFocusInWindow();
-                    first.selectAll();
+                    if (first instanceof JTextField) {
+                        ((JTextField) first).selectAll();
+                    }
                 }
             }
         });
@@ -339,7 +389,7 @@ public class InputDialog {
         JOptionPane.showMessageDialog(
                 null,
                 "O campo \"" + label + "\" não foi informado!",
-                "Entrada inválida",
+                Constant.SYSTEM_NAME + " - Entrada inválida",
                 JOptionPane.WARNING_MESSAGE);
     }
 

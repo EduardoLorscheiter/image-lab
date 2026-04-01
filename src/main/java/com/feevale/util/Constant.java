@@ -21,7 +21,7 @@ public class Constant {
     // Nome do autor
     public static final String AUTHOR_NAME = "Autor: Eduardo Lorscheiter (0401876)";
     // Ícone do sistema
-    public static final Image systemIcon = new ImageIcon(Constant.class.getResource("/images/ImageLab.png")).getImage();
+    public static final Image SYSTEM_ICON = new ImageIcon(Constant.class.getResource("/images/ImageLab.png")).getImage();
 
     // Construtor privado para impedir instâncias diretas
     private Constant() {
