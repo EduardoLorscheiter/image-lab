@@ -23,6 +23,8 @@ import java.awt.Insets;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
@@ -42,6 +44,7 @@ import javax.swing.JSeparator;
 import javax.swing.JSlider;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.border.Border;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.plaf.basic.BasicSliderUI;
@@ -51,10 +54,6 @@ import com.feevale.util.Constant;
 import com.feevale.util.NumericFilter;
 
 public class InputDialog {
-    // Cores para o diálogo
-    private static final Color DIALOG_BACKGROUND_COLOR = Color.DARK_GRAY;
-    private static final Color DIALOG_FOREGROUND_COLOR = Color.WHITE;
-
     // Título do diálogo
     private String title;
     // Painel do diálogo
@@ -83,7 +82,7 @@ public class InputDialog {
         this.title = title;
 
         panel = new JPanel(new GridBagLayout());
-        panel.setBackground(DIALOG_BACKGROUND_COLOR);
+        panel.setBackground(Color.DARK_GRAY);
 
         gbc = new GridBagConstraints();
         gbc.insets = new Insets(5, 5, 5, 5);
@@ -207,8 +206,8 @@ public class InputDialog {
 
         JTextField field = new JTextField(initialValue, 10);
         field.setBackground(Color.GRAY);
-        field.setForeground(DIALOG_FOREGROUND_COLOR);
-        field.setCaretColor(DIALOG_FOREGROUND_COLOR);
+        field.setForeground(Color.WHITE);
+        field.setCaretColor(Color.WHITE);
         field.setSelectionColor(Color.LIGHT_GRAY);
         field.setSelectedTextColor(Color.BLACK);
         field.setBorder(BorderFactory.createLineBorder(Color.BLACK));
@@ -255,7 +254,7 @@ public class InputDialog {
         gbc.gridy = row++;
         gbc.weightx = 0;
         JLabel jLabel = new JLabel(label);
-        jLabel.setForeground(DIALOG_FOREGROUND_COLOR);
+        jLabel.setForeground(Color.WHITE);
         panel.add(jLabel, gbc);
 
         // Prepara o GridBag para adicionar o campo aceitável
@@ -268,71 +267,53 @@ public class InputDialog {
      ***********************************************************************************************/
     /**
      * Exibe o diálogo de entrada com múltiplos campos
+     * 
+     * @return True se confirmou a entrada de dados, false caso contrário
      */
-    public String[] show() {
+    public boolean show() {
+        // Indica se confirmou a aceitação
+        final boolean[] confirmed = { false };
+
         JDialog dialog = new JDialog((JFrame) null, Constant.SYSTEM_NAME + " - " + title, true);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dialog.setIconImage(Constant.SYSTEM_ICON);
         dialog.setLayout(new BorderLayout());
-        dialog.setBackground(DIALOG_BACKGROUND_COLOR);
+        dialog.setBackground(Color.DARK_GRAY);
 
         // Painel central do diálogo
         JPanel centerPanel = new JPanel(new BorderLayout());
         centerPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        centerPanel.setBackground(DIALOG_BACKGROUND_COLOR);
-
+        centerPanel.setBackground(Color.DARK_GRAY);
         centerPanel.add(panel, BorderLayout.CENTER);
 
         // Separador do diálogo
         JSeparator separator = new JSeparator();
-        separator.setForeground(DIALOG_FOREGROUND_COLOR);
+        separator.setForeground(Color.WHITE);
         centerPanel.add(separator, BorderLayout.SOUTH);
-
         dialog.add(centerPanel, BorderLayout.CENTER);
 
         // Painel de botões do diálogo
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttonPanel.setBackground(DIALOG_BACKGROUND_COLOR);
-        JButton btnCancel = new JButton("✗ Cancelar");
-        btnCancel.setMnemonic(KeyEvent.VK_C);
-        btnCancel.setBackground(new Color(60, 63, 65));
-        btnCancel.setForeground(DIALOG_FOREGROUND_COLOR);
-        btnCancel.setFocusPainted(false);
-
-        JButton btnOk = new JButton("✓ OK");
-        btnOk.setMnemonic(KeyEvent.VK_O);
-        btnOk.setBackground(new Color(60, 63, 65));
-        btnOk.setForeground(DIALOG_FOREGROUND_COLOR);
-        btnOk.setFocusPainted(false);
-
-        Dimension size = btnOk.getPreferredSize();
-        size = new Dimension(
-                Math.max(size.width, btnCancel.getPreferredSize().width),
-                Math.max(size.height, btnCancel.getPreferredSize().height));
-
-        btnOk.setPreferredSize(size);
-        btnCancel.setPreferredSize(size);
-
-        buttonPanel.add(btnCancel);
-        buttonPanel.add(btnOk);
-
-        dialog.add(buttonPanel, BorderLayout.SOUTH);
-
-        // Captura o resultado da aceitação
-        final String[][] result = new String[1][];
-
+        buttonPanel.setBackground(Color.DARK_GRAY);
+        JButton btnCancel = createButton("✗ Cancelar", KeyEvent.VK_C);
+        btnCancel.addActionListener(e -> {
+            confirmed[0] = false;
+            dialog.dispose();
+        });
+        JButton btnOk = createButton("✓ OK", KeyEvent.VK_O);
         btnOk.addActionListener(e -> {
-            result[0] = collectValues();
-            if (result[0] != null) {
+            if (validateFields()) {
+                confirmed[0] = true;
                 dialog.dispose();
             }
         });
+        buttonPanel.add(btnCancel);
+        buttonPanel.add(btnOk);
+        dialog.add(buttonPanel, BorderLayout.SOUTH);
 
-        btnCancel.addActionListener(e -> {
-            result[0] = null;
-            dialog.dispose();
-        });
-
+        // Exibe o diálogo
         dialog.pack();
+        dialog.setMinimumSize(new Dimension(300, dialog.getHeight()));
         dialog.setLocationRelativeTo(null);
         dialog.addWindowListener(new WindowAdapter() {
             @Override
@@ -345,39 +326,67 @@ public class InputDialog {
                     }
                 }
             }
+
+            @Override
+            public void windowClosing(WindowEvent e) {
+                confirmed[0] = false;
+            }
         });
         dialog.setVisible(true);
 
-        return result[0];
+        return confirmed[0];
     }
 
     /**
-     * Coleta os dados aceitos no diálogo
+     * Cria um botão estilizado para o diálogo
      * 
-     * @return Lista de dados aceitos no diálogo
+     * @param caption  Texto do botão
+     * @param keyEvent Tecla de atalho para o botão
+     * @return Objeto JButton estilizado para o diálogo
      */
-    private String[] collectValues() {
-        String[] values = new String[fields.size() + combos.size()];
+    private JButton createButton(String caption, int keyEvent) {
+        Border normalBorder = BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Color.GRAY, 1),
+                BorderFactory.createEmptyBorder(5, 10, 5, 10));
+        Border hoverBorder = BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Color.WHITE, 1),
+                BorderFactory.createEmptyBorder(5, 10, 5, 10));
 
-        int index = 0;
-
-        for (int i = 0; i < fields.size(); i++) {
-            String value = fields.get(i).getText().trim();
-
-            if (!isNumeric(value)) {
-                showValidationError(labels.get(i));
-                focusField(fields.get(i));
-                return null;
+        JButton button = new JButton(caption);
+        button.setMnemonic(keyEvent);
+        button.setBackground(new Color(60, 63, 65));
+        button.setForeground(Color.WHITE);
+        button.setFocusPainted(false);
+        button.setBorder(normalBorder);
+        button.setPreferredSize(new Dimension(90, 30));
+        button.addMouseListener(new MouseAdapter() {
+            public void mouseEntered(MouseEvent evt) {
+                button.setBorder(hoverBorder);
             }
 
-            values[index++] = value;
-        }
+            public void mouseExited(MouseEvent evt) {
+                button.setBorder(normalBorder);
+            }
+        });
+        return button;
+    }
 
-        for (JComboBox<String> combo : combos) {
-            values[index++] = (String) combo.getSelectedItem();
-        }
+    /**
+     * Válida se foram aceitos dados válidos no diálogo
+     * 
+     * @return True se os dados forem válidos, false caso contrário
+     */
+    private boolean validateFields() {
+        for (int f = 0; f < fields.size(); f++) {
+            String value = fields.get(f).getText().trim();
 
-        return values;
+            if (!isNumeric(value)) {
+                showValidationError(labels.get(f));
+                focusField(fields.get(f));
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

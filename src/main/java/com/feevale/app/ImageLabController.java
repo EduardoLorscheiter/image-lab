@@ -19,9 +19,13 @@ import java.util.List;
 import javax.swing.JComboBox;
 import javax.swing.event.ChangeListener;
 
+import com.feevale.app.ImageLabFunctions.HighPassFilterType;
+import com.feevale.app.ImageLabFunctions.LowPassFilterType;
+import com.feevale.app.ImageLabFunctions.MirrorType;
 import com.feevale.model.HistoryItem;
 import com.feevale.ui.dialog.InputDialog;
 import com.feevale.ui.dialog.SliderField;
+import com.feevale.util.Constant;
 
 public class ImageLabController {
     // Valores de escala para as funções
@@ -142,7 +146,9 @@ public class ImageLabController {
 
         double displacementX = xSlider.getDouble();
         double displacementY = ySlider.getDouble();
-        applyOperation(imageLabFunctions.translate(baseImage, displacementX, displacementY), menuName);
+        String detail = String.format("X: %.2f, Y: %.2f", displacementX, displacementY);
+        String formattedOperation = formatOperation(menuName, detail);
+        applyOperation(imageLabFunctions.translate(baseImage, displacementX, displacementY), formattedOperation);
     }
 
     /**
@@ -166,29 +172,43 @@ public class ImageLabController {
             return;
 
         double angle = angleSlider.getDouble();
-        applyOperation(imageLabFunctions.rotate(baseImage, angle), menuName);
+        String detail = String.format("Ângulo: %.2f°", angle);
+        String formattedOperation = formatOperation(menuName, detail);
+        applyOperation(imageLabFunctions.rotate(baseImage, angle), formattedOperation);
     }
 
     /**
-     * Ao selecionar o menu "Espelhar Horizontal"
+     * Ao selecionar o menu "Espelhar"
      * 
      * @param menuName Nome do menu chamador
      */
-    public void selectedMirrorHorizontallyItem(String menuName) {
-        applyOperation(imageLabFunctions.mirrorHorizontally(transformedImage), menuName);
+    public void selectedMirrorItem(String menuName) {
+        BufferedImage baseImage = transformedImage;
+
+        InputDialog mirrorDialog = new InputDialog(menuName);
+        String[] options = { "Horizontal", "Vertical" };
+        JComboBox<String> mirror = mirrorDialog.addCombo("Espelhamento", options);
+        ActionListener preview = e -> {
+            MirrorType type = MirrorType.values()[mirror.getSelectedIndex()];
+            BufferedImage previewImg = imageLabFunctions.mirror(baseImage, type);
+            imageLabWindow.setTransformedImage(previewImg);
+        };
+        mirror.addActionListener(preview);
+        mirror.setSelectedIndex(0);
+
+        preview.actionPerformed(null);
+
+        if (cancelled(mirrorDialog.show(), baseImage))
+            return;
+
+        MirrorType type = MirrorType.values()[mirror.getSelectedIndex()];
+        String detail = "Tipo: " + options[mirror.getSelectedIndex()];
+        String formattedOperation = formatOperation(menuName, detail);
+        applyOperation(imageLabFunctions.mirror(baseImage, type), formattedOperation);
     }
 
     /**
-     * Ao selecionar o menu "Espelhar Vertical"
-     * 
-     * @param menuName Nome do menu chamador
-     */
-    public void selectedMirrorVerticallyItem(String menuName) {
-        applyOperation(imageLabFunctions.mirrorVertically(transformedImage), menuName);
-    }
-
-    /**
-     * Ao selecionar o menu "Escalonamento"
+     * Ao selecionar o menu "Escalonar"
      * 
      * @param menuName Nome do menu chamador
      */
@@ -212,7 +232,9 @@ public class ImageLabController {
 
         double proportionX = xSlider.getDouble();
         double proportionY = ySlider.getDouble();
-        applyOperation(imageLabFunctions.scale(baseImage, proportionX, proportionY), menuName);
+        String detail = String.format("X: %.2f, Y: %.2f", proportionX, proportionY);
+        String formattedOperation = formatOperation(menuName, detail);
+        applyOperation(imageLabFunctions.scale(baseImage, proportionX, proportionY), formattedOperation);
     }
 
     /***********************************************************************************************
@@ -227,11 +249,11 @@ public class ImageLabController {
         BufferedImage baseImage = transformedImage;
 
         InputDialog grayscaleDialog = new InputDialog(menuName);
-        String[] options = { "1-Média", "2-Ponderado (Sistema)", "3-Personalizado" };
+        String[] options = { "Média", "Ponderado (Sistema)", "Personalizado" };
         JComboBox<String> method = grayscaleDialog.addCombo("Método", options);
-        SliderField rSlider = grayscaleDialog.addSliderField("Peso R", 0, 10000, 0, SCALE_00001);
-        SliderField gSlider = grayscaleDialog.addSliderField("Peso G", 0, 10000, 0, SCALE_00001);
-        SliderField bSlider = grayscaleDialog.addSliderField("Peso B", 0, 10000, 0, SCALE_00001);
+        SliderField rSlider = grayscaleDialog.addSliderField("Peso R", 0, 10000, 10000, SCALE_00001);
+        SliderField gSlider = grayscaleDialog.addSliderField("Peso G", 0, 10000, 10000, SCALE_00001);
+        SliderField bSlider = grayscaleDialog.addSliderField("Peso B", 0, 10000, 10000, SCALE_00001);
         ChangeListener preview = e -> {
             double weightR = rSlider.getDouble();
             double weightG = gSlider.getDouble();
@@ -249,9 +271,9 @@ public class ImageLabController {
             switch (method.getSelectedIndex()) {
                 case 0:
                     setSlidersEnabled(false, rSlider, gSlider, bSlider);
-                    rSlider.setValue(0);
-                    gSlider.setValue(0);
-                    bSlider.setValue(0);
+                    rSlider.setValue(1.0000);
+                    gSlider.setValue(1.0000);
+                    bSlider.setValue(1.0000);
                     break;
                 case 1:
                     setSlidersEnabled(false, rSlider, gSlider, bSlider);
@@ -273,7 +295,9 @@ public class ImageLabController {
         double weightR = rSlider.getDouble();
         double weightG = gSlider.getDouble();
         double weightB = bSlider.getDouble();
-        applyOperation(imageLabFunctions.grayscale(baseImage, weightR, weightG, weightB), menuName);
+        String detail = String.format("p.R: %.4f, p.G: %.4f, p.B: %.4f", weightR, weightG, weightB);
+        String formattedOperation = formatOperation(menuName, detail);
+        applyOperation(imageLabFunctions.grayscale(baseImage, weightR, weightG, weightB), formattedOperation);
     }
 
     /**
@@ -285,7 +309,8 @@ public class ImageLabController {
         BufferedImage baseImage = transformedImage;
 
         InputDialog brightnessDialog = new InputDialog(menuName);
-        SliderField brightnessSlider = brightnessDialog.addSliderField("Brilho", -255, 255, 0, SCALE_1);
+        SliderField brightnessSlider = brightnessDialog.addSliderField("Brilho", -Constant.MAX_PIXEL_VALUE,
+                Constant.MAX_PIXEL_VALUE, Constant.MIN_PIXEL_VALUE, SCALE_1);
         ChangeListener preview = e -> {
             int brightness = brightnessSlider.getInt();
             BufferedImage previewImg = imageLabFunctions.brightness(baseImage, brightness);
@@ -297,7 +322,9 @@ public class ImageLabController {
             return;
 
         int brightness = brightnessSlider.getInt();
-        applyOperation(imageLabFunctions.brightness(baseImage, brightness), menuName);
+        String detail = String.format("Valor: %d", brightness);
+        String formattedOperation = formatOperation(menuName, detail);
+        applyOperation(imageLabFunctions.brightness(baseImage, brightness), formattedOperation);
     }
 
     /**
@@ -309,7 +336,7 @@ public class ImageLabController {
         BufferedImage baseImage = transformedImage;
 
         InputDialog contrastDialog = new InputDialog(menuName);
-        SliderField contrastSlider = contrastDialog.addSliderField("Contraste", 0, 300, 100, SCALE_001);
+        SliderField contrastSlider = contrastDialog.addSliderField("Contraste", 0, 1000, 100, SCALE_001);
         ChangeListener preview = e -> {
             double contrast = contrastSlider.getDouble();
             BufferedImage previewImg = imageLabFunctions.contrast(baseImage, contrast);
@@ -321,7 +348,9 @@ public class ImageLabController {
             return;
 
         double contrast = contrastSlider.getDouble();
-        applyOperation(imageLabFunctions.contrast(baseImage, contrast), menuName);
+        String detail = String.format("Valor: %.2f", contrast);
+        String formattedOperation = formatOperation(menuName, detail);
+        applyOperation(imageLabFunctions.contrast(baseImage, contrast), formattedOperation);
     }
 
     /**
@@ -333,11 +362,11 @@ public class ImageLabController {
         BufferedImage baseImage = transformedImage;
 
         InputDialog passLowDialog = new InputDialog(menuName);
-        String[] options = { "1-Média", "2-Moda", "3-Mediana", "4-Gaussiano" };
+        String[] options = { "Média", "Moda", "Mediana", "Gaussiano" };
         JComboBox<String> filter = passLowDialog.addCombo("Filtro", options);
         ActionListener preview = e -> {
-            int option = filter.getSelectedIndex();
-            BufferedImage previewImg = imageLabFunctions.lowPass(baseImage, option);
+            LowPassFilterType type = LowPassFilterType.values()[filter.getSelectedIndex()];
+            BufferedImage previewImg = imageLabFunctions.lowPass(baseImage, type);
             imageLabWindow.setTransformedImage(previewImg);
         };
         filter.addActionListener(preview);
@@ -348,8 +377,10 @@ public class ImageLabController {
         if (cancelled(passLowDialog.show(), baseImage))
             return;
 
-        int option = filter.getSelectedIndex();
-        applyOperation(imageLabFunctions.lowPass(baseImage, option), menuName);
+        LowPassFilterType type = LowPassFilterType.values()[filter.getSelectedIndex()];
+        String detail = "Filtro: " + options[filter.getSelectedIndex()];
+        String formattedOperation = formatOperation(menuName, detail);
+        applyOperation(imageLabFunctions.lowPass(baseImage, type), formattedOperation);
     }
 
     /**
@@ -358,7 +389,28 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedPassHighItem(String menuName) {
-        applyOperation(imageLabFunctions.highPass(transformedImage), menuName);
+        BufferedImage baseImage = transformedImage;
+
+        InputDialog passHighDialog = new InputDialog(menuName);
+        String[] options = { "Roberts" };
+        JComboBox<String> filter = passHighDialog.addCombo("Filtro", options);
+        ActionListener preview = e -> {
+            HighPassFilterType type = HighPassFilterType.values()[filter.getSelectedIndex()];
+            BufferedImage previewImg = imageLabFunctions.highPass(baseImage, type);
+            imageLabWindow.setTransformedImage(previewImg);
+        };
+        filter.addActionListener(preview);
+        filter.setSelectedIndex(0);
+
+        preview.actionPerformed(null);
+
+        if (cancelled(passHighDialog.show(), baseImage))
+            return;
+
+        HighPassFilterType type = HighPassFilterType.values()[filter.getSelectedIndex()];
+        String detail = "Filtro: " + options[filter.getSelectedIndex()];
+        String formattedOperation = formatOperation(menuName, detail);
+        applyOperation(imageLabFunctions.highPass(baseImage, type), formattedOperation);
     }
 
     /**
@@ -370,7 +422,8 @@ public class ImageLabController {
         BufferedImage baseImage = transformedImage;
 
         InputDialog thresholdDialog = new InputDialog(menuName);
-        SliderField thresholdSlider = thresholdDialog.addSliderField("Limiar", 0, 255, 128, SCALE_1);
+        SliderField thresholdSlider = thresholdDialog.addSliderField("Limiar", Constant.MIN_PIXEL_VALUE,
+                Constant.MAX_PIXEL_VALUE, Constant.MID_PIXEL_VALUE, SCALE_1);
         ChangeListener preview = e -> {
             int threshold = thresholdSlider.getInt();
             BufferedImage previewImg = imageLabFunctions.threshold(baseImage, threshold);
@@ -382,7 +435,9 @@ public class ImageLabController {
             return;
 
         int threshold = thresholdSlider.getInt();
-        applyOperation(imageLabFunctions.threshold(baseImage, threshold), menuName);
+        String detail = String.format("Valor: %d", threshold);
+        String formattedOperation = formatOperation(menuName, detail);
+        applyOperation(imageLabFunctions.threshold(baseImage, threshold), formattedOperation);
     }
 
     /***********************************************************************************************
@@ -449,6 +504,42 @@ public class ImageLabController {
      * Sub-rotinas
      ***********************************************************************************************/
     /**
+     * Limpa a área de trabalho, removendo as imagens e o histórico
+     * 
+     * @param resetMenuState True para habilitar os itens de menu, false para
+     *                       desabilitar
+     */
+    public void initialize(boolean resetMenuState) {
+        // Limpa as imagens original e transformada armazenadas
+        originalImage = null;
+        transformedImage = null;
+
+        // Limpa a lista de imagens do histórico e reseta o índice
+        history.clear();
+        historyIndex = -1;
+
+        // Limpa a área de trabalho, removendo as imagens e o histórico
+        imageLabWindow.clearWorkspace();
+
+        // Habilita ou desabilita os itens de menu que dependem de uma imagem
+        imageLabWindow.updateMenuState(resetMenuState);
+    }
+
+    /**
+     * Formata o nome da operação para exibição no histórico
+     * 
+     * @param operation Nome da operação aplicada
+     * @param detail    Detalhes da operação
+     * @return Nome da operação formatado
+     */
+    private String formatOperation(String operation, String detail) {
+        if (detail == null || detail.isEmpty()) {
+            return operation;
+        }
+        return operation + " (" + detail + ")";
+    }
+
+    /**
      * Aplica uma operação na imagem atual e registra no histórico
      *
      * @param image     Nova imagem gerada
@@ -468,8 +559,9 @@ public class ImageLabController {
 
     /**
      * Adiciona uma nova imagem ao histórico
-     * Caso se tenha voltado a um ponto anterior do histórico,
-     * os itens posteriores são removidos antes da inserção
+     * 
+     * Obs.: Caso se tenha voltado a um ponto anterior do histórico, os itens
+     * posteriores são removidos antes da inserção
      *
      * @param image     Imagem gerada após a operação
      * @param operation Nome da operação aplicada
@@ -489,25 +581,6 @@ public class ImageLabController {
 
         // Reconstrói visualmente o histórico de imagens
         imageLabWindow.rebuildHistoryPanel(history);
-    }
-
-    /**
-     * Limpa a área de trabalho, removendo as imagens e o histórico
-     */
-    public void initialize(boolean resetMenuState) {
-        // Limpa as imagens original e transformada armazenadas
-        originalImage = null;
-        transformedImage = null;
-
-        // Limpa a lista de imagens do histórico e reseta o índice
-        history.clear();
-        historyIndex = -1;
-
-        // Limpa a área de trabalho, removendo as imagens e o histórico
-        imageLabWindow.clearWorkspace();
-
-        // Habilita ou desabilita os itens de menu que dependem da existência de uma imagem
-        imageLabWindow.updateMenuState(resetMenuState);
     }
 
     /**
@@ -544,8 +617,8 @@ public class ImageLabController {
      * @return True se o diálogo foi cancelado e a imagem foi restaurada, false caso
      *         contrário
      */
-    private boolean cancelled(String[] values, BufferedImage baseImage) {
-        if (values == null) {
+    private boolean cancelled(Boolean confirmed, BufferedImage baseImage) {
+        if (!confirmed) {
             imageLabWindow.setTransformedImage(baseImage);
             return true;
         }

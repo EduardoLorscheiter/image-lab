@@ -201,13 +201,8 @@ public class ImageLabWindow extends JFrame {
 
         JMenuItem translateItem = new JMenuItem("Transladar");
         JMenuItem rotateItem = new JMenuItem("Rotacionar");
-        JMenu mirrorItem = new JMenu("Espelhar");
-        JMenuItem mirrorHorizontallyItem = new JMenuItem("Horizontal");
-        JMenuItem mirrorVerticallyItem = new JMenuItem("Vertical");
-        JMenuItem scaleItem = new JMenuItem("Escalonamento");
-
-        mirrorItem.add(mirrorHorizontallyItem);
-        mirrorItem.add(mirrorVerticallyItem);
+        JMenuItem mirrorItem = new JMenuItem("Espelhar");
+        JMenuItem scaleItem = new JMenuItem("Escalonar");
 
         imageDependentItems.add(translateItem);
         imageDependentItems.add(rotateItem);
@@ -221,12 +216,7 @@ public class ImageLabWindow extends JFrame {
 
         translateItem.addActionListener(e -> imageLabController.selectedTranslateItem(translateItem.getText()));
         rotateItem.addActionListener(e -> imageLabController.selectedRotateItem(rotateItem.getText()));
-        mirrorHorizontallyItem.addActionListener(
-                e -> imageLabController
-                        .selectedMirrorHorizontallyItem(mirrorItem.getText() + " " + mirrorHorizontallyItem.getText()));
-        mirrorVerticallyItem.addActionListener(
-                e -> imageLabController
-                        .selectedMirrorVerticallyItem(mirrorItem.getText() + " " + mirrorVerticallyItem.getText()));
+        mirrorItem.addActionListener(e -> imageLabController.selectedMirrorItem(mirrorItem.getText()));
         scaleItem.addActionListener(e -> imageLabController.selectedScaleItem(scaleItem.getText()));
     }
 
@@ -377,7 +367,7 @@ public class ImageLabWindow extends JFrame {
     /**
      * Limpa a área de trabalho, removendo as imagens e o histórico
      */
-    protected void clearWorkspace() {
+    public void clearWorkspace() {
         // Limpa o painel original
         originalImagePanel.removeAll();
         originalImagePanel.revalidate();
@@ -395,11 +385,11 @@ public class ImageLabWindow extends JFrame {
     }
 
     /**
-     * Habilita ou desabilita os itens de menu que dependem da existência de uma imagem
+     * Habilita ou desabilita os itens de menu que dependem de uma imagem
      * 
      * @param enabled True para habilitar os itens de menu, false para desabilitar
      */
-    protected void updateMenuState(boolean enabled) {
+    public void updateMenuState(boolean enabled) {
         for (JMenuItem item : imageDependentItems) {
             item.setEnabled(enabled);
         }
@@ -410,7 +400,7 @@ public class ImageLabWindow extends JFrame {
      * 
      * @param image Imagem a ser exibida no painel da imagem original
      */
-    protected void setOriginalImage(BufferedImage image) {
+    public void setOriginalImage(BufferedImage image) {
         if (image == null)
             return;
 
@@ -426,7 +416,7 @@ public class ImageLabWindow extends JFrame {
      * 
      * @param image Imagem a ser exibida no painel da imagem transformada
      */
-    protected void setTransformedImage(BufferedImage image) {
+    public void setTransformedImage(BufferedImage image) {
         if (image == null)
             return;
 
@@ -440,7 +430,7 @@ public class ImageLabWindow extends JFrame {
     /**
      * Reconstrói visualmente o histórico de imagens
      */
-    protected void rebuildHistoryPanel(List<HistoryItem> history) {
+    public void rebuildHistoryPanel(List<HistoryItem> history) {
         // Limpa o painel de histórico para reconstruí-lo
         historyPanel.removeAll();
 

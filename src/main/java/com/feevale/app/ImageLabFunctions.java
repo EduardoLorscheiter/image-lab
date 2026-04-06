@@ -28,6 +28,25 @@ public class ImageLabFunctions {
     // Referência para a janela principal
     private JFrame parent;
 
+    // Tipos de espelhamento
+    public enum MirrorType {
+        HORIZONTALLY,
+        VERTICALLY
+    }
+
+    // Tipos de filtro passa baixa
+    public enum LowPassFilterType {
+        MEAN,
+        MODE,
+        MEDIAN,
+        GAUSSIAN
+    }
+
+    // Tipos de filtro passa alta
+    public enum HighPassFilterType {
+        ROBERTS
+    }
+
     /**
      * Construtor da classe de funções do ImageLab
      * 
@@ -119,7 +138,7 @@ public class ImageLabFunctions {
      * Funções para os itens do menu 2 - Transformações Geométricas
      ***********************************************************************************************/
     /**
-     * Realiza uma translação
+     * Realiza uma translação em imagem
      * 
      * @param originalImage Imagem original que será transladada
      * @param displacementX Deslocamento no eixo X
@@ -127,84 +146,70 @@ public class ImageLabFunctions {
      * @return Imagem transladada
      */
     public BufferedImage translate(BufferedImage originalImage, double displacementX, double displacementY) {
-        if (!isImageValid(originalImage))
-            return null;
-
         // Matriz de translação
-        double[][] matrixPixel = {
+        double[][] matrix = {
                 { 1, 0, displacementX },
                 { 0, 1, displacementY },
                 { 0, 0, 1 }
         };
 
-        return applyTransformation(originalImage, matrixPixel);
+        return applyGeometricTransformation(originalImage, matrix);
     }
 
     /**
-     * Realiza uma rotação
+     * Realiza uma rotação em imagem
      * 
      * @param originalImage Imagem original que será rotacionada
      * @param angle         Ângulo para rotação
      * @return Imagem rotacionada
      */
     public BufferedImage rotate(BufferedImage originalImage, double angle) {
-        if (!isImageValid(originalImage))
-            return null;
-
-        double radius = Math.toRadians(angle);
-
         // Matriz de rotação
-        double[][] matrixPixel = {
+        double radius = Math.toRadians(angle);
+        double[][] matrix = {
                 { Math.cos(radius), -Math.sin(radius), 0 },
                 { Math.sin(radius), Math.cos(radius), 0 },
                 { 0, 0, 1 }
         };
 
-        return applyTransformation(originalImage, matrixPixel);
+        return applyGeometricTransformation(originalImage, matrix);
     }
 
     /**
-     * Realiza um espelhamento horizontal
+     * Realiza um espelhamento em imagem
      * 
-     * @param originalImage Imagem original que será espelhada horizontalmente
-     * @return Imagem espelhada horizontalmente
+     * @param originalImage Imagem original que será espelhada
+     * @param mirrorType    Tipo de espelhamento (Horizontal ou Vertical)
+     * @return Imagem espelhada
      */
-    public BufferedImage mirrorHorizontally(BufferedImage originalImage) {
-        if (!isImageValid(originalImage))
-            return null;
+    public BufferedImage mirror(BufferedImage originalImage, MirrorType mirrorType) {
+        double[][] matrix;
+        switch (mirrorType) {
+            case HORIZONTALLY:
+                // Matriz de espelhamento horizontal
+                matrix = new double[][] {
+                        { -1, 0, 0 },
+                        { 0, 1, 0 },
+                        { 0, 0, 1 }
+                };
+                break;
+            case VERTICALLY:
+                // Matriz de espelhamento vertical
+                matrix = new double[][] {
+                        { 1, 0, 0 },
+                        { 0, -1, 0 },
+                        { 0, 0, 1 }
+                };
+                break;
+            default:
+                return null;
+        }
 
-        // Matriz de espelhamento horizontal
-        double[][] matrixPixel = {
-                { -1, 0, 0 },
-                { 0, 1, 0 },
-                { 0, 0, 1 }
-        };
-
-        return applyTransformation(originalImage, matrixPixel);
+        return applyGeometricTransformation(originalImage, matrix);
     }
 
     /**
-     * Realiza um espelhamento vertical
-     * 
-     * @param originalImage Imagem original que será espelhada verticalmente
-     * @return Imagem espelhada verticalmente
-     */
-    public BufferedImage mirrorVertically(BufferedImage originalImage) {
-        if (!isImageValid(originalImage))
-            return null;
-
-        // Matriz de espelhamento vertical
-        double[][] matrixPixel = {
-                { 1, 0, 0 },
-                { 0, -1, 0 },
-                { 0, 0, 1 }
-        };
-
-        return applyTransformation(originalImage, matrixPixel);
-    }
-
-    /**
-     * Realiza um escalonamento (aumento ou diminuição)
+     * Realiza um escalonamento (aumento ou diminuição) em imagem
      * 
      * @param originalImage Imagem original que será escalonada
      * @param proportionX   Proporção de aumento ou diminuição no eixo X
@@ -212,28 +217,26 @@ public class ImageLabFunctions {
      * @return Imagem escalonada
      */
     public BufferedImage scale(BufferedImage originalImage, double proportionX, double proportionY) {
-        if (!isImageValid(originalImage))
-            return null;
-
         // Matriz de escalonamento
-        double[][] matrixPixel = {
+        double[][] matrix = {
                 { proportionX, 0, 0 },
                 { 0, proportionY, 0 },
                 { 0, 0, 1 }
         };
 
-        return applyTransformation(originalImage, matrixPixel);
+        return applyGeometricTransformation(originalImage, matrix);
     }
 
     /**
-     * Aplica uma transformação geométrica utilizando backward mapping
-     * para evitar buracos (holes) na imagem resultante
+     * Aplica uma transformação geométrica em imagem
+     * 
+     * Obs.: Utiliza backward mapping para evitar buracos na imagem resultante
      * 
      * @param originalImage Imagem original que será transformada
      * @param T             Matriz da transformação geométrica a ser aplicada
      * @return Imagem transformada
      */
-    private BufferedImage applyTransformation(BufferedImage originalImage, double[][] T) {
+    private BufferedImage applyGeometricTransformation(BufferedImage originalImage, double[][] T) {
         if (!isImageValid(originalImage))
             return null;
 
@@ -299,7 +302,7 @@ public class ImageLabFunctions {
      * Funções para os itens do menu 3 - Filtros
      ***********************************************************************************************/
     /**
-     * Aplica o filtro de escala de cinza
+     * Aplica o filtro de escala de cinza em imagem
      * 
      * @param originalImage Imagem original que será aplicada a escala de cinza
      * @param weightR       Peso da cor Red (vermelho)
@@ -328,13 +331,7 @@ public class ImageLabFunctions {
                 int b = rgb & 0xFF;
 
                 // Encontra o valor na escala de cinza do pixel
-                int gray = 0;
-                if (weightR == 0 && weightG == 0 && weightB == 0) {
-                    gray = (int) (r + g + b);
-                } else {
-                    gray = (int) (weightR * r + weightG * g + weightB * b);
-                }
-                gray /= 3;
+                int gray = (int) (weightR * r + weightG * g + weightB * b) / 3;
 
                 // Seta o novo RGB do pixel
                 int newRGB = (getAlpha(rgb) << 24) | (gray << 16) | (gray << 8) | gray;
@@ -346,7 +343,7 @@ public class ImageLabFunctions {
     }
 
     /**
-     * Aplica o filtro de contraste
+     * Aplica o filtro de contraste em imagem
      * 
      * @param originalImage Imagem original que será aplicado o contraste
      * @param contrast      Fator de contraste (ex: 1.0 = normal, > 1 aumenta, < 1
@@ -354,28 +351,22 @@ public class ImageLabFunctions {
      * @return Imagem com o contraste ajustado
      */
     public BufferedImage contrast(BufferedImage originalImage, double contrast) {
-        if (!isImageValid(originalImage))
-            return null;
-
-        return applyContrastBrightness(originalImage, contrast, 0);
+        return applyContrastBrightnessFilter(originalImage, contrast, 0);
     }
 
     /**
-     * Aplica o filtro de brilho
+     * Aplica o filtro de brilho em imagem
      * 
      * @param originalImage Imagem original que será aplicado o brilho
      * @param brightness    Valor de brilho (-255 a +255)
      * @return Imagem com o brilho ajustado
      */
     public BufferedImage brightness(BufferedImage originalImage, int brightness) {
-        if (!isImageValid(originalImage))
-            return null;
-
-        return applyContrastBrightness(originalImage, 1, brightness);
+        return applyContrastBrightnessFilter(originalImage, 1, brightness);
     }
 
     /**
-     * Aplica o filtro de contraste e brilho
+     * Aplica o filtro de contraste e brilho em imagem
      * 
      * Obs.: Se o contraste for 1, o contraste não é alterado
      * Obs.: Se o brilho for 0, o brilho não é alterado
@@ -385,7 +376,7 @@ public class ImageLabFunctions {
      * @param brightness    Valor de brilho
      * @return Imagem transformada
      */
-    private BufferedImage applyContrastBrightness(BufferedImage originalImage, double contrast, int brightness) {
+    private BufferedImage applyContrastBrightnessFilter(BufferedImage originalImage, double contrast, int brightness) {
         if (!isImageValid(originalImage))
             return null;
 
@@ -426,49 +417,45 @@ public class ImageLabFunctions {
      * @return Valor final do ajuste no RGB do pixel
      */
     private int limitValue(int value) {
-        if (value > 255)
-            return 255;
-        if (value < 0)
-            return 0;
+        if (value > Constant.MAX_PIXEL_VALUE)
+            return Constant.MAX_PIXEL_VALUE;
+        if (value < Constant.MIN_PIXEL_VALUE)
+            return Constant.MIN_PIXEL_VALUE;
         return value;
     }
 
     /**
-     * Aplica o filtro passa baixa
+     * Aplica o filtro passa baixa em imagem
      * 
      * @param originalImage Imagem original que será aplicado o filtro passa baixa
-     * @param filter        Tipo de filtro (Média, Moda, Mediana ou Gaussiano)
+     * @param filterType    Tipo de filtro passa baixa (Média, Moda, Mediana ou
+     *                      Gaussiano)
      * @return Imagem com filtro passa baixa aplicado
      */
-    public BufferedImage lowPass(BufferedImage originalImage, int filter) {
-        if (!isImageValid(originalImage))
-            return null;
+    public BufferedImage lowPass(BufferedImage originalImage, LowPassFilterType filterType) {
+        BufferedImage grayImage = ensureGray(originalImage);
 
-        switch (filter) {
-            case 0:
-                return meanFilter(originalImage);
-            case 1:
-                return modeFilter(originalImage);
-            case 2:
-                return medianFilter(originalImage);
-            case 3:
-                return gaussianFilter(originalImage);
+        switch (filterType) {
+            case MEAN:
+                return meanFilter(grayImage);
+            case MODE:
+                return modeFilter(grayImage);
+            case MEDIAN:
+                return medianFilter(grayImage);
+            case GAUSSIAN:
+                return gaussianFilter(grayImage);
             default:
                 return originalImage;
         }
     }
 
     /**
-     * Aplica o filtro passa baixa da média
+     * Aplica o filtro passa baixa da média em imagem
      * 
-     * @param originalImage Imagem original que será aplicado o filtro passa baixa
-     *                      da média
+     * @param grayImage Imagem em tons de cinza que será aplicado o filtro
      * @return Imagem com filtro passa baixa da média aplicado
      */
-    private BufferedImage meanFilter(BufferedImage originalImage) {
-        if (!isImageValid(originalImage))
-            return null;
-
+    private BufferedImage meanFilter(BufferedImage grayImage) {
         // Máscara da média
         int[][] mask = {
                 { 1, 1, 1 },
@@ -476,36 +463,36 @@ public class ImageLabFunctions {
                 { 1, 1, 1 }
         };
 
-        return applyConvolution(originalImage, mask, 9);
+        return applyMeanGaussianFilter(grayImage, mask, 9);
     }
 
     /**
-     * Aplica o filtro passa baixa da moda
+     * Aplica o filtro passa baixa da moda em imagem
      * 
-     * @param originalImage Imagem original que será aplicado o filtro passa baixa
-     *                      da moda
+     * @param grayImage Imagem em tons de cinza que será aplicado o filtro
      * @return Imagem com filtro passa baixa da moda aplicado
      */
-    private BufferedImage modeFilter(BufferedImage originalImage) {
-        if (!isImageValid(originalImage))
+    private BufferedImage modeFilter(BufferedImage grayImage) {
+        if (!isImageValid(grayImage))
             return null;
 
         // Dimensões da imagem original
-        int widthX = originalImage.getWidth();
-        int heightY = originalImage.getHeight();
+        int widthX = grayImage.getWidth();
+        int heightY = grayImage.getHeight();
 
         // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, originalImage.getType());
+        BufferedImage transformedImage = new BufferedImage(widthX, heightY, grayImage.getType());
 
         // Percorre os pixels da imagem de origem
+        // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
         for (int y = 1; y < heightY - 1; y++) {
             for (int x = 1; x < widthX - 1; x++) {
                 // Calcula a moda dos valores da vizinhança
-                int[] values = getNeighborhoodGrayValues(originalImage, y, x);
+                int[] values = getNeighborhoodValues(grayImage, y, x);
                 int mode = getMode(values);
 
                 // Seta o novo RGB do pixel
-                int rgb = originalImage.getRGB(x, y);
+                int rgb = grayImage.getRGB(x, y);
                 int newRGB = (getAlpha(rgb) << 24) | (mode << 16) | (mode << 8) | mode;
                 transformedImage.setRGB(x, y, newRGB);
             }
@@ -541,33 +528,33 @@ public class ImageLabFunctions {
     }
 
     /**
-     * Aplica o filtro passa baixa da mediana
+     * Aplica o filtro passa baixa da mediana em imagem
      * 
-     * @param originalImage Imagem original que será aplicado o filtro passa baixa
-     *                      da mediana
+     * @param grayImage Imagem em tons de cinza que será aplicado o filtro
      * @return Imagem com filtro passa baixa da mediana aplicado
      */
-    private BufferedImage medianFilter(BufferedImage originalImage) {
-        if (!isImageValid(originalImage))
+    private BufferedImage medianFilter(BufferedImage grayImage) {
+        if (!isImageValid(grayImage))
             return null;
 
         // Dimensões da imagem original
-        int widthX = originalImage.getWidth();
-        int heightY = originalImage.getHeight();
+        int widthX = grayImage.getWidth();
+        int heightY = grayImage.getHeight();
 
         // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, originalImage.getType());
+        BufferedImage transformedImage = new BufferedImage(widthX, heightY, grayImage.getType());
 
         // Percorre os pixels da imagem de origem
+        // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
         for (int y = 1; y < heightY - 1; y++) {
             for (int x = 1; x < widthX - 1; x++) {
                 // Calcula a mediana dos valores da vizinhança
-                int[] values = getNeighborhoodGrayValues(originalImage, y, x);
+                int[] values = getNeighborhoodValues(grayImage, y, x);
                 Arrays.sort(values);
                 int median = values[4];
 
                 // Seta o novo RGB do pixel
-                int rgb = originalImage.getRGB(x, y);
+                int rgb = grayImage.getRGB(x, y);
                 int newRGB = (getAlpha(rgb) << 24) | (median << 16) | (median << 8) | median;
                 transformedImage.setRGB(x, y, newRGB);
             }
@@ -579,12 +566,12 @@ public class ImageLabFunctions {
     /**
      * Obtém os valores de cinza dos pixels da vizinhança 3x3 ao redor do pixel
      * 
-     * @param originalImage Imagem original que será aplicado o filtro passa baixa
-     * @param y             Posição Y do pixel central da vizinhança
-     * @param x             Posição X do pixel central da vizinhança
+     * @param grayImage Imagem em tons de cinza que será aplicado o filtro
+     * @param y         Posição Y do pixel central da vizinhança
+     * @param x         Posição X do pixel central da vizinhança
      * @return Array de inteiros com os valores de cinza dos pixels da vizinhança
      */
-    private int[] getNeighborhoodGrayValues(BufferedImage originalImage, int y, int x) {
+    private int[] getNeighborhoodValues(BufferedImage grayImage, int y, int x) {
         // Vetor para armazenar os 9 valores da vizinhança 3x3
         int[] values = new int[9];
         int index = 0;
@@ -592,14 +579,8 @@ public class ImageLabFunctions {
         // Percorre a vizinhança 3x3 ao redor do pixel atual
         for (int i = -1; i <= 1; i++) {
             for (int j = -1; j <= 1; j++) {
-                // Encontra os valores RGB do pixel vizinho
-                int rgb = originalImage.getRGB(x + i, y + j);
-                int r = (rgb >> 16) & 0xFF;
-                int g = (rgb >> 8) & 0xFF;
-                int b = rgb & 0xFF;
-
-                // Converte para escala de cinza (média simples)
-                values[index++] = (int) (r + g + b) / 3;
+                int rgb = grayImage.getRGB(x + i, y + j);
+                values[index++] = rgb & 0xFF;
             }
         }
 
@@ -607,16 +588,12 @@ public class ImageLabFunctions {
     }
 
     /**
-     * Aplica o filtro passa baixa de gauss
+     * Aplica o filtro passa baixa de gauss em imagem
      * 
-     * @param originalImage Imagem original que será aplicado o filtro passa baixa
-     *                      de gauss
+     * @param grayImage Imagem em tons de cinza que será aplicado o filtro
      * @return Imagem com filtro passa baixa de gauss aplicado
      */
-    private BufferedImage gaussianFilter(BufferedImage originalImage) {
-        if (!isImageValid(originalImage))
-            return null;
-
+    private BufferedImage gaussianFilter(BufferedImage grayImage) {
         // Máscara da gaussiana
         int[][] mask = {
                 { 1, 2, 1 },
@@ -624,46 +601,44 @@ public class ImageLabFunctions {
                 { 1, 2, 1 }
         };
 
-        return applyConvolution(originalImage, mask, 16);
+        return applyMeanGaussianFilter(grayImage, mask, 16);
     }
 
     /**
-     * Aplica um filtro de convolução na imagem utilizando a máscara fornecida
+     * Aplica um filtro passa baixa da média ou de gauss em imagem
      * 
-     * @param originalImage Imagem original que será filtrada
-     * @param mask          Máscara de convolução a ser aplicada
-     * @param filterType    Tipo de filtro (Média, Moda, Mediana ou Gaussiano)
-     * @return Imagem filtrada
+     * @param grayImage Imagem em tons de cinza que será filtrada
+     * @param mask      Máscara de convolução a ser aplicada
+     * @param divisor   Divisor para normalização do resultado
+     * @return Imagem filtrada pela média ou por gauss
      */
-    private BufferedImage applyConvolution(BufferedImage originalImage, int[][] mask, int divisor) {
-        if (!isImageValid(originalImage))
+    private BufferedImage applyMeanGaussianFilter(BufferedImage grayImage, int[][] mask, int divisor) {
+        if (!isImageValid(grayImage))
             return null;
 
         // Dimensões da imagem original
-        int widthX = originalImage.getWidth();
-        int heightY = originalImage.getHeight();
+        int widthX = grayImage.getWidth();
+        int heightY = grayImage.getHeight();
 
         // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, originalImage.getType());
-
-        final int maskSize = mask.length;
-        final int offset = maskSize / 2;
+        BufferedImage transformedImage = new BufferedImage(widthX, heightY, grayImage.getType());
 
         // Percorre os pixels da imagem de origem
         // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
-        for (int y = offset; y < heightY - offset; y++) {
-            for (int x = offset; x < widthX - offset; x++) {
-
+        for (int y = 1; y < heightY - 1; y++) {
+            for (int x = 1; x < widthX - 1; x++) {
+                // Calcula a soma da convolução entre a máscara e os pixels da vizinhança
                 int sum = 0;
+                // Percorre a máscara
+                for (int i = 0; i < mask.length; i++) {
+                    for (int j = 0; j < mask.length; j++) {
+                        // Calcula as coordenadas do pixel correspondente na imagem original
+                        int pixelX = x + i - 1;
+                        int pixelY = y + j - 1;
 
-                for (int i = 0; i < maskSize; i++) {
-                    for (int j = 0; j < maskSize; j++) {
-
-                        int pixelX = x + i - offset;
-                        int pixelY = y + j - offset;
-
+                        // Verifica se o pixel calculado está dentro da imagem original
                         if (pixelX >= 0 && pixelX < widthX && pixelY >= 0 && pixelY < heightY) {
-                            int rgb = originalImage.getRGB(pixelX, pixelY);
+                            int rgb = grayImage.getRGB(pixelX, pixelY);
                             int gray = rgb & 0xFF;
 
                             sum += gray * mask[i][j];
@@ -671,11 +646,12 @@ public class ImageLabFunctions {
                     }
                 }
 
+                // Calcula o novo valor do pixel dividindo a soma pelo divisor do filtro
                 int newValue = sum / divisor;
-                newValue = Math.max(0, Math.min(255, newValue));
+                newValue = Math.max(Constant.MIN_PIXEL_VALUE, Math.min(Constant.MAX_PIXEL_VALUE, newValue));
 
                 // Seta o novo RGB do pixel
-                int rgb = originalImage.getRGB(x, y);
+                int rgb = grayImage.getRGB(x, y);
                 int newRGB = (getAlpha(rgb) << 24) | (newValue << 16) | (newValue << 8) | newValue;
                 transformedImage.setRGB(x, y, newRGB);
             }
@@ -684,17 +660,90 @@ public class ImageLabFunctions {
         return transformedImage;
     }
 
-    public BufferedImage highPass(BufferedImage originalImage) {
+    /**
+     * Aplica o filtro passa alta em imagem
+     * 
+     * @param originalImage Imagem original que será aplicado o filtro passa alta
+     * @param filterType    Tipo de filtro passa alta (Roberts)
+     * @return Imagem com filtro passa alta aplicado
+     */
+    public BufferedImage highPass(BufferedImage originalImage, HighPassFilterType filterType) {
         if (!isImageValid(originalImage))
             return null;
 
-        showMessage("Passa Alta");
-        return null;
+        // Garante que a imagem esteja em tons de cinza para aplicar o threshold
+        BufferedImage grayImage = ensureGray(originalImage);
+
+        // Dimensões da imagem original
+        int widthX = originalImage.getWidth();
+        int heightY = originalImage.getHeight();
+
+        // Cria a imagem como cópia da imagem original
+        BufferedImage transformedImage = new BufferedImage(widthX, heightY, originalImage.getType());
+
+        // Matriz X
+        int[][] xKernel = {
+                { 0, 0, 0 },
+                { 0, -1, 0 },
+                { 0, 0, 1 }
+        };
+
+        // Matriz Y
+        int[][] yKernel = {
+                { 0, 0, 0 },
+                { 0, 0, -1 },
+                { 0, 1, 0 }
+        };
+
+        // Percorre os pixels da imagem de origem
+        // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
+        for (int y = 1; y < heightY - 1; y++) {
+            for (int x = 1; x < widthX - 1; x++) {
+                // Calcula a soma da convolução entre as máscaras X e Y e os pixels da
+                // vizinhança
+                double gx = 0;
+                double gy = 0;
+                // Percorre a máscara
+                for (int i = 0; i < xKernel.length; i++) {
+                    for (int j = 0; j < xKernel.length; j++) {
+                        // Calcula as coordenadas do pixel correspondente na imagem original
+                        int pixelX = x + i - 1;
+                        int pixelY = y + j - 1;
+
+                        int gray = grayImage.getRGB(pixelX, pixelY) & 0xFF;
+
+                        gx += gray * xKernel[i][j];
+                        gy += gray * yKernel[i][j];
+                    }
+                }
+
+                // Calcula a magnitude do gradiente usando
+                int g = (int) Math.sqrt(gx * gx + gy * gy);
+                g = Math.max(Constant.MIN_PIXEL_VALUE, Math.min(Constant.MAX_PIXEL_VALUE, g));
+
+                // Seta o novo RGB do pixel
+                int rgb = grayImage.getRGB(x, y);
+                int newRGB = (getAlpha(rgb) << 24) | (g << 16) | (g << 8) | g;
+                transformedImage.setRGB(x, y, newRGB);
+            }
+        }
+
+        return transformedImage;
     }
 
+    /**
+     * Aplica threshold na imagem
+     * 
+     * @param originalImage Imagem original que será aplicado o threshold
+     * @param threshold     Valor de threshold (0 a 255)
+     * @return Imagem com threshold aplicado
+     */
     public BufferedImage threshold(BufferedImage originalImage, int threshold) {
         if (!isImageValid(originalImage))
             return null;
+
+        // Garante que a imagem esteja em tons de cinza para aplicar o threshold
+        BufferedImage grayImage = ensureGray(originalImage);
 
         // Dimensões da imagem original
         int widthX = originalImage.getWidth();
@@ -706,19 +755,14 @@ public class ImageLabFunctions {
         // Percorre os pixels da imagem de origem
         for (int y = 0; y < heightY; y++) {
             for (int x = 0; x < widthX; x++) {
-                // Encontra os valores RGB do pixel
-                int rgb = originalImage.getRGB(x, y);
-                int r = (rgb >> 16) & 0xFF;
-                int g = (rgb >> 8) & 0xFF;
-                int b = rgb & 0xFF;
-
                 // Converte para cinza
-                int gray = (r + g + b) / 3;
+                int gray = grayImage.getRGB(x, y) & 0xFF;
 
                 // Aplica threshold
-                int value = (gray >= threshold) ? 255 : 0;
+                int value = (gray >= threshold) ? Constant.MAX_PIXEL_VALUE : Constant.MIN_PIXEL_VALUE;
 
                 // Seta o novo RGB do pixel
+                int rgb = grayImage.getRGB(x, y);
                 int newRGB = (getAlpha(rgb) << 24) | (value << 16) | (value << 8) | value;
                 transformedImage.setRGB(x, y, newRGB);
             }
@@ -784,6 +828,48 @@ public class ImageLabFunctions {
     /***********************************************************************************************
      * Funções gerais
      ***********************************************************************************************/
+    /**
+     * Garante que a imagem esteja em tons de cinza
+     * 
+     * @param image Imagem a ser verificada
+     * @return Imagem em tons de cinza
+     */
+    private BufferedImage ensureGray(BufferedImage image) {
+        if (isGrayImage(image)) {
+            return image;
+        }
+        return grayscale(image, 1, 1, 1);
+    }
+
+    /**
+     * Verifica se a imagem está em tons de cinza
+     * 
+     * @param image Imagem a ser verificada
+     * @return True se a imagem estiver em tons de cinza, false caso contrário
+     */
+    private boolean isGrayImage(BufferedImage image) {
+        if (!isImageValid(image))
+            return false;
+
+        // Percorre os pixels da imagem
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                // Encontra os valores RGB do pixel
+                int rgb = image.getRGB(x, y);
+                int r = (rgb >> 16) & 0xFF;
+                int g = (rgb >> 8) & 0xFF;
+                int b = rgb & 0xFF;
+
+                // Se os valores RGB são iguais (indicando que é um pixel em tons de cinza)
+                if (r != g || g != b || r != b) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
     /**
      * Valida se existe imagem carregada
      * 
