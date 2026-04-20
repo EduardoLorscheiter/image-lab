@@ -439,6 +439,7 @@ public class ImageLabWindow extends JFrame {
             HistoryItem item = history.get(i);
             BufferedImage image = item.getImage();
             String operation = item.getOperation();
+            String formattedOperation = formatOperation(item.getOperation(), item.getDetail());
 
             // Se já existe alguma imagem no histórico
             if (i > 0) {
@@ -450,7 +451,12 @@ public class ImageLabWindow extends JFrame {
             JLabel thumbnail = new JLabel(new ImageIcon(scaledImage));
             thumbnail.setBorder(createThumbBorder(THUMB_EXITED_COLOR));
             thumbnail.setCursor(new Cursor(Cursor.HAND_CURSOR));
-            thumbnail.setToolTipText(operation + " (" + image.getWidth() + "x" + image.getHeight() + ")");
+            thumbnail.setToolTipText(
+                    "<html>" +
+                    "<b>" + formattedOperation + "</b><br>" + 
+                    "Dimensões: " + image.getWidth() + "x" + image.getHeight() +
+                    "</html>"
+            );
 
             int index = i;
 
@@ -507,6 +513,20 @@ public class ImageLabWindow extends JFrame {
         // Redesenha o histórico
         historyPanel.revalidate();
         historyPanel.repaint();
+    }
+
+    /**
+     * Formata o nome da operação para exibição no histórico
+     * 
+     * @param operation Nome da operação aplicada
+     * @param detail    Detalhes da operação
+     * @return Nome da operação formatado
+     */
+    private String formatOperation(String operation, String detail) {
+        if (detail == null || detail.isEmpty()) {
+            return operation;
+        }
+        return operation + " (" + detail + ")";
     }
 
     /**

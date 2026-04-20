@@ -18,16 +18,20 @@ public class HistoryItem {
     private BufferedImage image;
     // Operação aplicada à imagem
     private String operation;
+    // Detalhes da operação aplicada à imagem
+    private String detail;
 
     /**
      * Construtor de criação de um novo item de histórico
      *
      * @param image     Imagem armazenada no histórico
      * @param operation Operação aplicada à imagem
+     * @param detail    Detalhes da operação aplicada à imagem
      */
-    public HistoryItem(BufferedImage image, String operation) {
+    public HistoryItem(BufferedImage image, String operation, String detail) {
         this.image = image;
         this.operation = operation;
+        this.detail = detail;
     }
 
     /**
@@ -46,5 +50,14 @@ public class HistoryItem {
      */
     public String getOperation() {
         return operation;
+    }
+
+    /**
+     * Retorna os detalhes da operação armazenada no histórico
+     * 
+     * @return Detalhes da operação aplicada à imagem
+     */
+    public String getDetail() {
+        return detail;
     }
 }
