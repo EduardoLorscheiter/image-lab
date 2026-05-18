@@ -52,6 +52,19 @@ public class ImageLabFunctions {
         CANNY
     }
 
+    // Tipos de afinamento
+    public enum ThinningType {
+        HOLT,
+        STENTIFORD,
+        ZHANG_SUEN
+    }
+
+    // Etapas do algoritmo de afinamento de Stentiford
+    private static final int STEP_1 = 1;
+    private static final int STEP_2 = 2;
+    private static final int STEP_3 = 3;
+    private static final int STEP_4 = 4;
+
     /**
      * Construtor da classe de funções do ImageLab
      * 
@@ -1025,7 +1038,7 @@ public class ImageLabFunctions {
                 }
 
                 // Calcula a magnitude do gradiente
-                g = Math.sqrt(Math.pow(gx, 2) + Math.pow(gy, 2));
+                g = Math.sqrt(gx * gx + gy * gy);
                 if (g > threshold)
                     g = Constant.MAX_PIXEL_VALUE;
 
@@ -1108,7 +1121,7 @@ public class ImageLabFunctions {
                     }
                 }
 
-                gradient[x][y] = Math.sqrt(Math.pow(gx, 2) + Math.pow(gy, 2));
+                gradient[x][y] = Math.sqrt(gx * gx + gy * gy);
                 direction[x][y] = Math.atan2(gy, gx);
             }
         }
@@ -1197,7 +1210,7 @@ public class ImageLabFunctions {
 
                     for (int i = -1; i <= 1 && !connected; i++) {
                         for (int j = -1; j <= 1; j++) {
-                            int neighbor = transformedImage.getRGB(x + i, y + j) & 0xFF;
+                            int neighbor = transformedImage.getRGB(x + j, y + i) & 0xFF;
                             if (neighbor == Constant.MAX_PIXEL_VALUE) {
                                 connected = true;
                                 break;
@@ -1260,44 +1273,507 @@ public class ImageLabFunctions {
     /***********************************************************************************************
      * Funções para os itens do menu 4 - Morfologia Matemática
      ***********************************************************************************************/
+    /**
+     * Aplica dilatação na imagem
+     * 
+     * @param originalImage Imagem original que será aplicada a dilatação
+     * @return Imagem com dilatação aplicada
+     */
     public BufferedImage dilation(BufferedImage originalImage) {
         if (!isImageValid(originalImage))
             return null;
 
-        showMessage("Dilatação");
-        return null;
+        // Aplica a dilatação
+        return applyDilation(ensureGray(originalImage));
     }
 
+    /**
+     * Aplica erosão na imagem
+     * 
+     * @param originalImage Imagem original que será aplicada a erosão
+     * @return Imagem com erosão aplicada
+     */
     public BufferedImage erosion(BufferedImage originalImage) {
         if (!isImageValid(originalImage))
             return null;
 
-        showMessage("Erosão");
-        return null;
+        // Aplica a erosão
+        return applyErosion(ensureGray(originalImage));
     }
 
+    /**
+     * Aplica abertura na imagem
+     * 
+     * @param originalImage Imagem original que será aplicada a abertura
+     * @return Imagem com abertura aplicada
+     */
     public BufferedImage opening(BufferedImage originalImage) {
         if (!isImageValid(originalImage))
             return null;
 
-        showMessage("Abertura");
-        return null;
+        // Aplica a abertura, que é uma erosão seguida de dilatação
+        return applyDilation(applyErosion(ensureGray(originalImage)));
     }
 
+    /**
+     * Aplica fechamento na imagem
+     * 
+     * @param originalImage Imagem original que será aplicada a fechamento
+     * @return Imagem com fechamento aplicada
+     */
     public BufferedImage closing(BufferedImage originalImage) {
         if (!isImageValid(originalImage))
             return null;
 
-        showMessage("Fechamento");
-        return null;
+        // Aplica o fechamento, que é uma dilatação seguida de erosão
+        return applyErosion(applyDilation(ensureGray(originalImage)));
     }
 
-    public BufferedImage thinning(BufferedImage originalImage) {
+    /**
+     * Aplica dilatação na imagem
+     * 
+     * @param binaryImage Imagem binária resultante do threshold
+     * @return Imagem com dilatação aplicada
+     */
+    private BufferedImage applyDilation(BufferedImage binaryImage) {
+        // Tamanho do elemento estruturante (3x3)
+        final int STRUCTURING_ELEMENT_SIZE = 3;
+
+        // Dimensões da imagem original
+        int widthX = binaryImage.getWidth();
+        int heightY = binaryImage.getHeight();
+
+        // Cria a imagem como cópia da imagem original
+        BufferedImage transformedImage = new BufferedImage(widthX, heightY, binaryImage.getType());
+
+        // Percorre os pixels da imagem de origem
+        // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
+        for (int y = 1; y < heightY - 1; y++) {
+            for (int x = 1; x < widthX - 1; x++) {
+
+                // Matriz da vizinhança 3x3
+                int[][] neighborhood = new int[STRUCTURING_ELEMENT_SIZE][STRUCTURING_ELEMENT_SIZE];
+
+                // Captura os vizinhos
+                for (int lx = 0; lx < STRUCTURING_ELEMENT_SIZE; lx++) {
+                    for (int ly = 0; ly < STRUCTURING_ELEMENT_SIZE; ly++) {
+                        // Calcula as coordenadas do pixel correspondente na imagem original
+                        int ix = x + lx - 1;
+                        int iy = y + ly - 1;
+
+                        // Obtém apenas o valor do canal cinza
+                        neighborhood[lx][ly] = binaryImage.getRGB(ix, iy) & 0xFF;
+                    }
+                }
+
+                // Calcula o maior valor da vizinhança
+                int newValue = computeLargest(neighborhood);
+
+                // Seta o novo RGB do pixel
+                int rgb = binaryImage.getRGB(x, y);
+                int newRGB = (getAlpha(rgb) << 24) | (newValue << 16) | (newValue << 8) | newValue;
+                transformedImage.setRGB(x, y, newRGB);
+            }
+        }
+
+        return transformedImage;
+    }
+
+    /**
+     * Retorna o maior valor encontrado na vizinhança 3x3
+     *
+     * @param neighborhood Matriz 3x3 contendo os pixels vizinhos
+     * @return Maior valor encontrado
+     */
+    private int computeLargest(int[][] neighborhood) {
+        int largest = 0;
+
+        for (int x = 0; x < neighborhood.length; x++) {
+            for (int y = 0; y < neighborhood[x].length; y++) {
+                if (neighborhood[x][y] > largest) {
+                    largest = neighborhood[x][y];
+                }
+            }
+        }
+
+        return largest;
+    }
+
+    /**
+     * Aplica erosão na imagem
+     * 
+     * @param binaryImage Imagem binária resultante do threshold
+     * @return Imagem com erosão aplicada
+     */
+    private BufferedImage applyErosion(BufferedImage binaryImage) {
+        // Tamanho do elemento estruturante (3x3)
+        final int STRUCTURING_ELEMENT_SIZE = 3;
+
+        // Dimensões da imagem original
+        int widthX = binaryImage.getWidth();
+        int heightY = binaryImage.getHeight();
+
+        // Cria a imagem como cópia da imagem original
+        BufferedImage transformedImage = new BufferedImage(widthX, heightY, binaryImage.getType());
+
+        // Percorre os pixels da imagem de origem
+        // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
+        for (int y = 1; y < heightY - 1; y++) {
+            for (int x = 1; x < widthX - 1; x++) {
+
+                // Matriz da vizinhança 3x3
+                int[][] neighborhood = new int[STRUCTURING_ELEMENT_SIZE][STRUCTURING_ELEMENT_SIZE];
+
+                // Captura os vizinhos
+                for (int lx = 0; lx < STRUCTURING_ELEMENT_SIZE; lx++) {
+                    for (int ly = 0; ly < STRUCTURING_ELEMENT_SIZE; ly++) {
+                        // Calcula as coordenadas do pixel correspondente na imagem original
+                        int ix = x + lx - 1;
+                        int iy = y + ly - 1;
+
+                        // Obtém apenas o valor do canal cinza
+                        neighborhood[lx][ly] = binaryImage.getRGB(ix, iy) & 0xFF;
+                    }
+                }
+
+                // Calcula o menor valor da vizinhança
+                int newValue = computeSmallest(neighborhood);
+
+                // Seta o novo RGB do pixel
+                int rgb = binaryImage.getRGB(x, y);
+                int newRGB = (getAlpha(rgb) << 24) | (newValue << 16) | (newValue << 8) | newValue;
+                transformedImage.setRGB(x, y, newRGB);
+            }
+        }
+
+        return transformedImage;
+    }
+
+    /**
+     * Retorna o menor valor encontrado na vizinhança 3x3
+     *
+     * @param neighborhood Matriz 3x3 contendo os pixels vizinhos
+     * @return Menor valor encontrado
+     */
+    private int computeSmallest(int[][] neighborhood) {
+        int smallest = Integer.MAX_VALUE;
+
+        for (int x = 0; x < neighborhood.length; x++) {
+            for (int y = 0; y < neighborhood[x].length; y++) {
+                if (neighborhood[x][y] < smallest) {
+                    smallest = neighborhood[x][y];
+                }
+            }
+        }
+
+        return smallest;
+    }
+
+    /**
+     * Aplica afinamento na imagem
+     * 
+     * @param originalImage Imagem original que será aplicada a afinamento
+     * @param filterType    Tipo de afinamento (Holt, Stentiford e Zhang-Suen)
+     * @return Imagem com afinamento aplicado
+     */
+    public BufferedImage thinning(BufferedImage originalImage, ThinningType filterType) {
         if (!isImageValid(originalImage))
             return null;
 
-        showMessage("Afinamento");
-        return null;
+        // Dimensões da imagem original
+        int widthX = originalImage.getWidth();
+        int heightY = originalImage.getHeight();
+
+        // Cria a imagem como cópia da imagem original, porém em tons de cinza
+        BufferedImage transformedImage = ensureGray(originalImage);
+
+        // Controla se houve mudança na imagem durante a iteração
+        boolean hasChange = true;
+        // Controla se é a primeira ou segunda etapa do processo de afinamento
+        boolean firstStep = false;
+        // Controla a etapa atual
+        int step = 0;
+
+        // Enquanto houver mudanças na imagem
+        while (hasChange) {
+            // Presume que não houve mudanças na iteração atual
+            hasChange = false;
+            // Alterna entre a primeira e segunda etapa do processo de afinamento
+            firstStep = !firstStep;
+            // Alterna para a próxima etapa
+            step++;
+
+            // Cria uma nova imagem para armazenar os resultados da iteração atual
+            BufferedImage resultImage = new BufferedImage(widthX, heightY, transformedImage.getType());
+
+            // Percorre os pixels da imagem de origem
+            // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
+            for (int x = 1; x < widthX - 1; x++) {
+                for (int y = 1; y < heightY - 1; y++) {
+                    // Obtém o valor do pixel atual
+                    int currentPixel = transformedImage.getRGB(x, y) & 0xFF;
+
+                    // Processa somente pixels brancos
+                    if (currentPixel == Constant.MAX_PIXEL_VALUE) {
+                        // Calcula o novo pixel
+                        int newPixel = calcNewPixel(filterType, firstStep, step, pixels(x, y, transformedImage));
+
+                        // Verifica se houve alteração
+                        if (newPixel != currentPixel) {
+                            hasChange = true;
+                        }
+
+                        // Seta o novo RGB do pixel
+                        int newRGB = (0xFF << 24) | (newPixel << 16) | (newPixel << 8) | newPixel;
+                        resultImage.setRGB(x, y, newRGB);
+                    }
+                }
+            }
+
+            // Atualiza imagem
+            transformedImage = resultImage;
+
+            // Reinicia o ciclo de etapas
+            if (filterType == ThinningType.STENTIFORD && step == STEP_4)
+                step = 0;
+        }
+
+        return transformedImage;
+    }
+
+    /**
+     * Calcula o novo valor do pixel
+     * 
+     * @param filterType Tipo de afinamento (Holt, Stentiford e Zhang-Suen)
+     * @param pixels     Matriz 3x3 contendo os valores dos pixels vizinhos
+     * @param firstStep  Indica se é a primeira ou segunda etapa do processo de
+     *                   afinamento
+     * @return Novo valor do pixel central
+     */
+    private int calcNewPixel(ThinningType filterType, boolean firstStep, int step, int[][] values) {
+        int v = 0;
+
+        switch (filterType) {
+            case HOLT:
+                v = calcNewPixelHolt(values, firstStep);
+                break;
+            case STENTIFORD:
+                v = calcNewPixelStentiford(values, step);
+                break;
+            case ZHANG_SUEN:
+                v = calcNewPixelZhangSuen(values, firstStep);
+                break;
+        }
+
+        return Math.max(Math.min(v, Constant.MAX_PIXEL_VALUE), 0);
+    }
+
+    /**
+     * Calcula o novo valor do pixel usando o algoritmo de Holt
+     * 
+     * @param pixels    Matriz 3x3 contendo os valores dos pixels vizinhos
+     * @param firstStep Indica se é a primeira ou segunda etapa do processo de
+     *                  afinamento
+     * @return Novo valor do pixel central
+     */
+    private int calcNewPixelHolt(int[][] pixels, boolean firstStep) {
+        // Se o pixel central não for borda, mantém o valor
+        if (!isEdge(neighborhood(pixels))) {
+            return pixels[1][1];
+        }
+
+        // Variáveis para os pixels
+        /*
+         * XX p8 XX
+         * p2 XX p6
+         * XX p4 XX
+         */
+        int p2 = pixels[1][0];
+        int p4 = pixels[2][1];
+        int p6 = pixels[1][2];
+        int p8 = pixels[0][1];
+
+        if (firstStep) {
+            if (isHigher(p4) && isHigher(p6) && (isHigher(p2) || isHigher(p8))) {
+                return pixels[1][1];
+            }
+        } else {
+            if (isHigher(p8) && isHigher(p2) && (isHigher(p6) || isHigher(p4))) {
+                return pixels[1][1];
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Calcula o novo valor do pixel usando o algoritmo de Stentiford
+     *
+     * @param pixels Matriz 3x3 contendo os valores dos pixels vizinhos
+     * @param step   Etapa atual
+     * @return Novo valor do pixel central
+     */
+    private int calcNewPixelStentiford(int[][] pixels, int step) {
+        // Se o pixel central não for borda, mantém o valor
+        if (!isConnected(neighborhood(pixels))) {
+            return pixels[1][1];
+        }
+
+        // Variáveis para os pixels
+        /*
+         * p9 p8 XX
+         * p2 XX p6
+         * XX p4 XX
+         */
+        int p2 = pixels[1][0];
+        int p4 = pixels[2][1];
+        int p6 = pixels[1][2];
+        int p8 = pixels[0][1];
+        int p9 = pixels[0][0];
+
+        switch (step) {
+            case STEP_1:
+                if (!(!isHigher(p2) && isHigher(p6)))
+                    return pixels[1][1];
+                break;
+            case STEP_2:
+                if (!(!isHigher(p9) && isHigher(p4)))
+                    return pixels[1][1];
+                break;
+            case STEP_3:
+                if (!(!isHigher(p6) && isHigher(p2)))
+                    return pixels[1][1];
+                break;
+            case STEP_4:
+                if (!(!isHigher(p4) && isHigher(p8)))
+                    return pixels[1][1];
+                break;
+            default:
+                break;
+        }
+
+        return 0;
+    }
+
+    /**
+     * Calcula o novo valor do pixel usando o algoritmo de Zhang-Suen
+     * 
+     * @param pixels    Matriz 3x3 contendo os valores dos pixels vizinhos
+     * @param firstStep Indica se é a primeira ou segunda etapa do processo de
+     *                  afinamento
+     * @return Novo valor do pixel central
+     */
+    private int calcNewPixelZhangSuen(int[][] pixels, boolean firstStep) {
+        // Obtém vizinhança circular
+        int[] values = neighborhood(pixels);
+
+        // Se o pixel central for borda
+        if (isEdge(values)) {
+            if (firstStep) {
+                if ((values[0] * values[2] * values[4] == 0) &&
+                        (values[2] * values[4] * values[6] == 0)) {
+                    return 0;
+                }
+            } else {
+                if ((values[4] * values[0] * values[2] == 0) &&
+                        (values[2] * values[4] * values[6] == 0)) {
+                    return 0;
+                }
+            }
+        }
+
+        // Mantém o pixel
+        return pixels[1][1];
+    }
+
+    /**
+     * Retorna os pixels vizinhos em uma matriz 3x3
+     * 
+     * @param x     Coordenada X do pixel central
+     * @param y     Coordenada Y do pixel central
+     * @param image Imagem de onde os pixels serão extraídos
+     * @return Matriz 3x3 contendo os valores dos pixels vizinhos
+     */
+    private int[][] pixels(int x, int y, BufferedImage image) {
+        final int KERNEL_SIZE = 3;
+
+        int[][] pixels = new int[KERNEL_SIZE][KERNEL_SIZE];
+        for (int x2 = 0; x2 < KERNEL_SIZE; x2++) {
+            for (int y2 = 0; y2 < KERNEL_SIZE; y2++) {
+                pixels[x2][y2] = image.getRGB(x + x2 - 1, y + y2 - 1) & 0xFF;
+            }
+        }
+
+        return pixels;
+    }
+
+    /**
+     * Retorna a vizinhança circular do pixel central
+     * 
+     * @param pixels Matriz 3x3 contendo os valores dos pixels vizinhos
+     * @return Vizinhança circular do pixel central
+     */
+    private int[] neighborhood(int[][] pixels) {
+        /*
+         * p9 p8 p7
+         * p2 XX p6
+         * p3 p4 p5
+         */
+        int p2 = pixels[1][0] / Constant.MAX_PIXEL_VALUE;
+        int p3 = pixels[2][0] / Constant.MAX_PIXEL_VALUE;
+        int p4 = pixels[2][1] / Constant.MAX_PIXEL_VALUE;
+        int p5 = pixels[2][2] / Constant.MAX_PIXEL_VALUE;
+        int p6 = pixels[1][2] / Constant.MAX_PIXEL_VALUE;
+        int p7 = pixels[0][2] / Constant.MAX_PIXEL_VALUE;
+        int p8 = pixels[0][1] / Constant.MAX_PIXEL_VALUE;
+        int p9 = pixels[0][0] / Constant.MAX_PIXEL_VALUE;
+
+        return new int[] {
+                p2, p3, p4, p5,
+                p6, p7, p8, p9
+        };
+    }
+
+    /**
+     * Verifica se pixel pertence à borda
+     * 
+     * @param neighborhood Vizinhança circular do pixel central
+     */
+    private boolean isEdge(int[] neighborhood) {
+        int np = neighborhood[0] + neighborhood[1]
+                + neighborhood[2] + neighborhood[3]
+                + neighborhood[4] + neighborhood[5]
+                + neighborhood[6] + neighborhood[7];
+
+        return (np >= 2 && np <= 6) && isConnected(neighborhood);
+    }
+
+    /**
+     * Verifica se os pixels brancos da vizinhança estão conectados
+     * 
+     * @param neighborhood Vizinhança circular do pixel central
+     */
+    private boolean isConnected(int[] neighborhood) {
+        int sp = (neighborhood[0] < neighborhood[1] ? 1 : 0)
+                + (neighborhood[1] < neighborhood[2] ? 1 : 0)
+                + (neighborhood[2] < neighborhood[3] ? 1 : 0)
+                + (neighborhood[3] < neighborhood[4] ? 1 : 0)
+                + (neighborhood[4] < neighborhood[5] ? 1 : 0)
+                + (neighborhood[5] < neighborhood[6] ? 1 : 0)
+                + (neighborhood[6] < neighborhood[7] ? 1 : 0)
+                + (neighborhood[7] < neighborhood[0] ? 1 : 0);
+
+        return sp == 1;
+    }
+
+    /**
+     * Verifica se pixel é branco
+     * 
+     * @param value Valor do pixel a ser verificado
+     * @return True se o pixel for branco, false caso contrário
+     */
+    private boolean isHigher(int value) {
+        return value == Constant.MAX_PIXEL_VALUE;
     }
 
     /***********************************************************************************************

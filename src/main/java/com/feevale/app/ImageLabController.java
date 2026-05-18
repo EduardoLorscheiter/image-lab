@@ -22,6 +22,7 @@ import javax.swing.event.ChangeListener;
 import com.feevale.app.ImageLabFunctions.HighPassFilterType;
 import com.feevale.app.ImageLabFunctions.LowPassFilterType;
 import com.feevale.app.ImageLabFunctions.MirrorType;
+import com.feevale.app.ImageLabFunctions.ThinningType;
 import com.feevale.model.HistoryItem;
 import com.feevale.ui.dialog.InputDialog;
 import com.feevale.ui.dialog.SliderField;
@@ -451,7 +452,25 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedDilationItem(String menuName) {
-        applyOperation(imageLabFunctions.dilation(transformedImage), menuName, null);
+        BufferedImage baseImage = transformedImage;
+
+        InputDialog dilationDialog = new InputDialog(menuName);
+        String[] options = { "Dilatação" };
+        JComboBox<String> dilation = dilationDialog.addCombo("Morfologia", options);
+        ActionListener preview = e -> {
+            BufferedImage previewImg = imageLabFunctions.dilation(baseImage);
+            imageLabWindow.setTransformedImage(previewImg);
+        };
+        dilation.addActionListener(preview);
+        dilation.setSelectedIndex(0);
+        dilation.setEnabled(false);
+
+        preview.actionPerformed(null);
+
+        if (cancelled(dilationDialog.show(), baseImage))
+            return;
+
+        applyOperation(imageLabFunctions.dilation(baseImage), menuName, null);
     }
 
     /**
@@ -460,7 +479,25 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedErosionItem(String menuName) {
-        applyOperation(imageLabFunctions.erosion(transformedImage), menuName, null);
+        BufferedImage baseImage = transformedImage;
+
+        InputDialog erosionDialog = new InputDialog(menuName);
+        String[] options = { "Erosão" };
+        JComboBox<String> erosion = erosionDialog.addCombo("Morfologia", options);
+        ActionListener preview = e -> {
+            BufferedImage previewImg = imageLabFunctions.erosion(baseImage);
+            imageLabWindow.setTransformedImage(previewImg);
+        };
+        erosion.addActionListener(preview);
+        erosion.setSelectedIndex(0);
+        erosion.setEnabled(false);
+
+        preview.actionPerformed(null);
+
+        if (cancelled(erosionDialog.show(), baseImage))
+            return;
+
+        applyOperation(imageLabFunctions.erosion(baseImage), menuName, null);
     }
 
     /**
@@ -469,7 +506,25 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedOpeningItem(String menuName) {
-        applyOperation(imageLabFunctions.opening(transformedImage), menuName, null);
+        BufferedImage baseImage = transformedImage;
+
+        InputDialog openingDialog = new InputDialog(menuName);
+        String[] options = { "Abertura" };
+        JComboBox<String> opening = openingDialog.addCombo("Morfologia", options);
+        ActionListener preview = e -> {
+            BufferedImage previewImg = imageLabFunctions.opening(baseImage);
+            imageLabWindow.setTransformedImage(previewImg);
+        };
+        opening.addActionListener(preview);
+        opening.setSelectedIndex(0);
+        opening.setEnabled(false);
+
+        preview.actionPerformed(null);
+
+        if (cancelled(openingDialog.show(), baseImage))
+            return;
+
+        applyOperation(imageLabFunctions.opening(baseImage), menuName, null);
     }
 
     /**
@@ -478,7 +533,25 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedClosingItem(String menuName) {
-        applyOperation(imageLabFunctions.closing(transformedImage), menuName, null);
+        BufferedImage baseImage = transformedImage;
+
+        InputDialog closingDialog = new InputDialog(menuName);
+        String[] options = { "Fechamento" };
+        JComboBox<String> closing = closingDialog.addCombo("Morfologia", options);
+        ActionListener preview = e -> {
+            BufferedImage previewImg = imageLabFunctions.closing(baseImage);
+            imageLabWindow.setTransformedImage(previewImg);
+        };
+        closing.addActionListener(preview);
+        closing.setSelectedIndex(0);
+        closing.setEnabled(false);
+
+        preview.actionPerformed(null);
+
+        if (cancelled(closingDialog.show(), baseImage))
+            return;
+
+        applyOperation(imageLabFunctions.closing(baseImage), menuName, null);
     }
 
     /**
@@ -487,7 +560,27 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedThinningItem(String menuName) {
-        applyOperation(imageLabFunctions.thinning(transformedImage), menuName, null);
+        BufferedImage baseImage = transformedImage;
+
+        InputDialog thinningDialog = new InputDialog(menuName);
+        String[] options = { "Holt", "Stentiford", "Zhang-Suen" };
+        JComboBox<String> thinning = thinningDialog.addCombo("Afinamento", options);
+        ActionListener previewOptions = e -> {
+            ThinningType type = ThinningType.values()[thinning.getSelectedIndex()];
+            BufferedImage previewImg = imageLabFunctions.thinning(baseImage, type);
+            imageLabWindow.setTransformedImage(previewImg);
+        };
+        thinning.addActionListener(previewOptions);
+        thinning.setSelectedIndex(0);
+
+        previewOptions.actionPerformed(null);
+
+        if (cancelled(thinningDialog.show(), baseImage))
+            return;
+
+        ThinningType type = ThinningType.values()[thinning.getSelectedIndex()];
+        String detail = "Afinamento: " + options[thinning.getSelectedIndex()];
+        applyOperation(imageLabFunctions.thinning(baseImage, type), menuName, detail);
     }
 
     /***********************************************************************************************
