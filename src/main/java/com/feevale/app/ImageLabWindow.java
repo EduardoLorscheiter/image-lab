@@ -312,13 +312,29 @@ public class ImageLabWindow extends JFrame {
         featureExtractionMenu.setMnemonic(KeyEvent.VK_E);
         menuBar.add(featureExtractionMenu);
 
-        JMenuItem challengeItem = new JMenuItem("Desafio");
+        JMenuItem challenge1Item = new JMenuItem("Desafio 1");
+        JMenuItem challenge2Item = new JMenuItem("Desafio 2");
+        JMenuItem challenge3Item = new JMenuItem("Desafio 3");
+        JMenuItem challenge4Item = new JMenuItem("Desafio 4");
+        JMenuItem challenge5Item = new JMenuItem("Desafio 5");
 
-        imageDependentItems.add(challengeItem);
+        imageDependentItems.add(challenge1Item);
+        imageDependentItems.add(challenge2Item);
+        imageDependentItems.add(challenge3Item);
+        imageDependentItems.add(challenge4Item);
+        imageDependentItems.add(challenge5Item);
 
-        featureExtractionMenu.add(challengeItem);
+        featureExtractionMenu.add(challenge1Item);
+        featureExtractionMenu.add(challenge2Item);
+        featureExtractionMenu.add(challenge3Item);
+        featureExtractionMenu.add(challenge4Item);
+        featureExtractionMenu.add(challenge5Item);
 
-        challengeItem.addActionListener(e -> imageLabController.selectedChallengeItem(challengeItem.getText()));
+        challenge1Item.addActionListener(e -> imageLabController.selectedChallenge1Item(challenge1Item.getText()));
+        challenge2Item.addActionListener(e -> imageLabController.selectedChallenge2Item(challenge2Item.getText()));
+        challenge3Item.addActionListener(e -> imageLabController.selectedChallenge3Item(challenge3Item.getText()));
+        challenge4Item.addActionListener(e -> imageLabController.selectedChallenge4Item(challenge4Item.getText()));
+        challenge5Item.addActionListener(e -> imageLabController.selectedChallenge5Item(challenge5Item.getText()));
     }
 
     /**
@@ -453,7 +469,7 @@ public class ImageLabWindow extends JFrame {
             thumbnail.setCursor(new Cursor(Cursor.HAND_CURSOR));
             thumbnail.setToolTipText(
                     "<html>" +
-                    "<b>" + formattedOperation + "</b><br>" + 
+                    "<b>" + formattedOperation + "</b><br>" +
                     "Dimensões: " + image.getWidth() + "x" + image.getHeight() +
                     "</html>"
             );

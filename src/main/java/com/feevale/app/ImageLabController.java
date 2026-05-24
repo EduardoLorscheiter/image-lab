@@ -587,12 +587,48 @@ public class ImageLabController {
      * Comportamentos para os itens do menu 5 - Extração de Características
      ***********************************************************************************************/
     /**
-     * Ao selecionar o menu "Desafio"
+     * Ao selecionar o menu "Desafio 1"
      * 
      * @param menuName Nome do menu chamador
      */
-    public void selectedChallengeItem(String menuName) {
-        applyOperation(imageLabFunctions.challenge(transformedImage), menuName, null);
+    public void selectedChallenge1Item(String menuName) {
+        applyOperation(imageLabFunctions.challenge1(transformedImage), menuName, null);
+    }
+
+    /**
+     * Ao selecionar o menu "Desafio 2"
+     * 
+     * @param menuName Nome do menu chamador
+     */
+    public void selectedChallenge2Item(String menuName) {
+        applyOperation(imageLabFunctions.challenge2(transformedImage), menuName, null);
+    }
+
+    /**
+     * Ao selecionar o menu "Desafio 3"
+     * 
+     * @param menuName Nome do menu chamador
+     */
+    public void selectedChallenge3Item(String menuName) {
+        applyOperation(imageLabFunctions.challenge3(transformedImage), menuName, null);
+    }
+
+    /**
+     * Ao selecionar o menu "Desafio 4"
+     * 
+     * @param menuName Nome do menu chamador
+     */
+    public void selectedChallenge4Item(String menuName) {
+        applyOperation(imageLabFunctions.challenge4(transformedImage), menuName, null);
+    }
+
+    /**
+     * Ao selecionar o menu "Desafio 5"
+     * 
+     * @param menuName Nome do menu chamador
+     */
+    public void selectedChallenge5Item(String menuName) {
+        applyOperation(imageLabFunctions.challenge5(transformedImage), menuName, null);
     }
 
     /***********************************************************************************************

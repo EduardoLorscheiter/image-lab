@@ -28,6 +28,9 @@ public class ImageLabFunctions {
     // Referência para a janela principal
     private JFrame parent;
 
+    // Funções de manipulação de imagens para os desafios
+    private ImageLabChallenge imageLabChallenge;
+
     // Tipos de espelhamento
     public enum MirrorType {
         HORIZONTALLY,
@@ -72,6 +75,7 @@ public class ImageLabFunctions {
      */
     public ImageLabFunctions(JFrame parent) {
         this.parent = parent;
+        this.imageLabChallenge = new ImageLabChallenge(parent, this);
     }
 
     /***********************************************************************************************
@@ -1779,11 +1783,68 @@ public class ImageLabFunctions {
     /***********************************************************************************************
      * Funções para os itens do menu 5 - Extração de Características
      ***********************************************************************************************/
-    public BufferedImage challenge(BufferedImage originalImage) {
+    /**
+     * Desafio 1
+     * 
+     * @param originalImage Imagem original
+     */
+    public BufferedImage challenge1(BufferedImage originalImage) {
         if (!isImageValid(originalImage))
             return null;
 
-        showMessage("Desafio");
+        imageLabChallenge.challenge1(originalImage);
+        return null;
+    }
+
+    /**
+     * Desafio 2
+     * 
+     * @param originalImage Imagem original
+     */
+    public BufferedImage challenge2(BufferedImage originalImage) {
+        if (!isImageValid(originalImage))
+            return null;
+
+        imageLabChallenge.challenge2(originalImage);
+        return null;
+    }
+
+    /**
+     * Desafio 3
+     * 
+     * @param originalImage Imagem original
+     */
+    public BufferedImage challenge3(BufferedImage originalImage) {
+        if (!isImageValid(originalImage))
+            return null;
+
+        imageLabChallenge.challenge3(originalImage);
+        return null;
+    }
+
+    /**
+     * Desafio 4
+     * 
+     * @param originalImage Imagem original
+     */
+    public BufferedImage challenge4(BufferedImage originalImage) {
+        if (!isImageValid(originalImage))
+            return null;
+
+        imageLabChallenge.challenge4(originalImage);
+        return null;
+    }
+
+    /**
+     * Desafio 5
+     * 
+     * @param originalImage Imagem original
+     */
+    public BufferedImage challenge5(BufferedImage originalImage) {
+        if (!isImageValid(originalImage))
+            return null;
+
+        imageLabChallenge.challenge5(originalImage);
         return null;
     }
 
@@ -1796,7 +1857,7 @@ public class ImageLabFunctions {
      * @param image Imagem a ser verificada
      * @return Imagem em tons de cinza
      */
-    private BufferedImage ensureGray(BufferedImage image) {
+    public BufferedImage ensureGray(BufferedImage image) {
         if (isGrayImage(image)) {
             return image;
         }
