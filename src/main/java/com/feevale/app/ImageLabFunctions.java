@@ -75,7 +75,7 @@ public class ImageLabFunctions {
      */
     public ImageLabFunctions(JFrame parent) {
         this.parent = parent;
-        this.imageLabChallenge = new ImageLabChallenge(parent, this);
+        this.imageLabChallenge = new ImageLabChallenge(this);
     }
 
     /***********************************************************************************************
@@ -367,15 +367,15 @@ public class ImageLabFunctions {
             for (int x = 0; x < widthX; x++) {
                 // Encontra os valores RGB do pixel
                 int rgb = originalImage.getRGB(x, y);
-                int r = (rgb >> 16) & 0xFF;
-                int g = (rgb >> 8) & 0xFF;
-                int b = rgb & 0xFF;
+                int r = getR(rgb);
+                int g = getG(rgb);
+                int b = getB(rgb);
 
                 // Encontra o valor na escala de cinza do pixel
                 int gray = (int) (weightR * r + weightG * g + weightB * b) / 3;
 
                 // Seta o novo RGB do pixel
-                int newRGB = (getAlpha(rgb) << 24) | (gray << 16) | (gray << 8) | gray;
+                int newRGB = (getA(rgb) << 24) | (gray << 16) | (gray << 8) | gray;
                 transformedImage.setRGB(x, y, newRGB);
             }
         }
@@ -433,9 +433,9 @@ public class ImageLabFunctions {
             for (int x = 0; x < widthX; x++) {
                 // Encontra os valores RGB do pixel
                 int rgb = originalImage.getRGB(x, y);
-                int r = (rgb >> 16) & 0xFF;
-                int g = (rgb >> 8) & 0xFF;
-                int b = rgb & 0xFF;
+                int r = getR(rgb);
+                int g = getG(rgb);
+                int b = getB(rgb);
 
                 // Aplica a fórmula do contraste e do brilho
                 r = limitValue((int) (contrast * r + brightness));
@@ -443,7 +443,7 @@ public class ImageLabFunctions {
                 b = limitValue((int) (contrast * b + brightness));
 
                 // Seta o novo RGB do pixel
-                int newRGB = (getAlpha(rgb) << 24) | (r << 16) | (g << 8) | b;
+                int newRGB = (getA(rgb) << 24) | (r << 16) | (g << 8) | b;
                 transformedImage.setRGB(x, y, newRGB);
             }
         }
@@ -534,7 +534,7 @@ public class ImageLabFunctions {
 
                 // Seta o novo RGB do pixel
                 int rgb = grayImage.getRGB(x, y);
-                int newRGB = (getAlpha(rgb) << 24) | (mode << 16) | (mode << 8) | mode;
+                int newRGB = (getA(rgb) << 24) | (mode << 16) | (mode << 8) | mode;
                 transformedImage.setRGB(x, y, newRGB);
             }
         }
@@ -596,7 +596,7 @@ public class ImageLabFunctions {
 
                 // Seta o novo RGB do pixel
                 int rgb = grayImage.getRGB(x, y);
-                int newRGB = (getAlpha(rgb) << 24) | (median << 16) | (median << 8) | median;
+                int newRGB = (getA(rgb) << 24) | (median << 16) | (median << 8) | median;
                 transformedImage.setRGB(x, y, newRGB);
             }
         }
@@ -693,7 +693,7 @@ public class ImageLabFunctions {
 
                 // Seta o novo RGB do pixel
                 int rgb = grayImage.getRGB(x, y);
-                int newRGB = (getAlpha(rgb) << 24) | (newValue << 16) | (newValue << 8) | newValue;
+                int newRGB = (getA(rgb) << 24) | (newValue << 16) | (newValue << 8) | newValue;
                 transformedImage.setRGB(x, y, newRGB);
             }
         }
@@ -961,7 +961,7 @@ public class ImageLabFunctions {
 
                 // Seta o novo RGB do pixel
                 int rgb = grayImage.getRGB(x, y);
-                int newRGB = (getAlpha(rgb) << 24) | ((int) g << 16) | ((int) g << 8) | (int) g;
+                int newRGB = (getA(rgb) << 24) | ((int) g << 16) | ((int) g << 8) | (int) g;
                 transformedImage.setRGB(x, y, newRGB);
             }
         }
@@ -1048,7 +1048,7 @@ public class ImageLabFunctions {
 
                 // Seta o novo RGB do pixel
                 int rgb = grayImage.getRGB(x, y);
-                int newRGB = (getAlpha(rgb) << 24) | ((int) g << 16) | ((int) g << 8) | (int) g;
+                int newRGB = (getA(rgb) << 24) | ((int) g << 16) | ((int) g << 8) | (int) g;
                 transformedImage.setRGB(x, y, newRGB);
             }
         }
@@ -1196,7 +1196,7 @@ public class ImageLabFunctions {
                 }
 
                 int rgb = grayImage.getRGB(x, y);
-                int newRGB = (getAlpha(rgb) << 24) | (finalValue << 16) | (finalValue << 8) | finalValue;
+                int newRGB = (getA(rgb) << 24) | (finalValue << 16) | (finalValue << 8) | finalValue;
                 transformedImage.setRGB(x, y, newRGB);
             }
         }
@@ -1225,7 +1225,7 @@ public class ImageLabFunctions {
                     int finalValue = connected ? Constant.MAX_PIXEL_VALUE : Constant.MIN_PIXEL_VALUE;
 
                     int rgb = grayImage.getRGB(x, y);
-                    int newRGB = (getAlpha(rgb) << 24) | (finalValue << 16) | (finalValue << 8) | finalValue;
+                    int newRGB = (getA(rgb) << 24) | (finalValue << 16) | (finalValue << 8) | finalValue;
                     transformedImage.setRGB(x, y, newRGB);
                 }
             }
@@ -1266,7 +1266,7 @@ public class ImageLabFunctions {
 
                 // Seta o novo RGB do pixel
                 int rgb = grayImage.getRGB(x, y);
-                int newRGB = (getAlpha(rgb) << 24) | (value << 16) | (value << 8) | value;
+                int newRGB = (getA(rgb) << 24) | (value << 16) | (value << 8) | value;
                 transformedImage.setRGB(x, y, newRGB);
             }
         }
@@ -1375,7 +1375,7 @@ public class ImageLabFunctions {
 
                 // Seta o novo RGB do pixel
                 int rgb = binaryImage.getRGB(x, y);
-                int newRGB = (getAlpha(rgb) << 24) | (newValue << 16) | (newValue << 8) | newValue;
+                int newRGB = (getA(rgb) << 24) | (newValue << 16) | (newValue << 8) | newValue;
                 transformedImage.setRGB(x, y, newRGB);
             }
         }
@@ -1445,7 +1445,7 @@ public class ImageLabFunctions {
 
                 // Seta o novo RGB do pixel
                 int rgb = binaryImage.getRGB(x, y);
-                int newRGB = (getAlpha(rgb) << 24) | (newValue << 16) | (newValue << 8) | newValue;
+                int newRGB = (getA(rgb) << 24) | (newValue << 16) | (newValue << 8) | newValue;
                 transformedImage.setRGB(x, y, newRGB);
             }
         }
@@ -1852,6 +1852,20 @@ public class ImageLabFunctions {
      * Funções gerais
      ***********************************************************************************************/
     /**
+     * Valida se existe imagem carregada
+     * 
+     * @param image Imagem a ser validada
+     * @return True se a imagem for válida, false caso contrário
+     */
+    private boolean isImageValid(BufferedImage image) {
+        if (image == null) {
+            showMessage("Nenhuma imagem carregada.");
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * Garante que a imagem esteja em tons de cinza
      * 
      * @param image Imagem a ser verificada
@@ -1862,6 +1876,50 @@ public class ImageLabFunctions {
             return image;
         }
         return grayscale(image, 1, 1, 1);
+    }
+
+    /**
+     * Verifica se um pixel é preto
+     * 
+     * @param image Imagem com o pixel a ser testado
+     * @param x     Coordenada X do ponto
+     * @param y     Coordenada Y do ponto
+     * @return True se o pixel é preto, false caso contrário
+     */
+    public boolean isBlackPixel(BufferedImage image, int x, int y) {
+        return getGray(image, x, y) < 180;
+    }
+
+    /**
+     * Verifica se um pixel é branco
+     * 
+     * @param image Imagem com o pixel a ser testado
+     * @param x     Coordenada X do ponto
+     * @param y     Coordenada Y do ponto
+     * @return True se o pixel é branco, false caso contrário
+     */
+    public boolean isWhitePixel(BufferedImage image, int x, int y) {
+        return getGray(image, x, y) > 220;
+    }
+
+    /**
+     * Obtém o valor em escala de cinza de um pixel
+     * 
+     * @param image Imagem
+     * @param x     Coordenada X do pixel
+     * @param y     Coordenada Y do pixel
+     * @return Valor médio RGB do pixel
+     */
+    private int getGray(BufferedImage image, int x, int y) {
+        // Encontra os valores RGB do pixel
+        int rgb = image.getRGB(x, y);
+        int r = getR(rgb);
+        int g = getG(rgb);
+        int b = getB(rgb);
+
+        int gray = (r + g + b) / 3;
+
+        return gray;
     }
 
     /**
@@ -1879,9 +1937,9 @@ public class ImageLabFunctions {
             for (int x = 0; x < image.getWidth(); x++) {
                 // Encontra os valores RGB do pixel
                 int rgb = image.getRGB(x, y);
-                int r = (rgb >> 16) & 0xFF;
-                int g = (rgb >> 8) & 0xFF;
-                int b = rgb & 0xFF;
+                int r = getR(rgb);
+                int g = getG(rgb);
+                int b = getB(rgb);
 
                 // Se os valores RGB são iguais (indicando que é um pixel em tons de cinza)
                 if (r != g || g != b || r != b) {
@@ -1894,27 +1952,43 @@ public class ImageLabFunctions {
     }
 
     /**
-     * Valida se existe imagem carregada
-     * 
-     * @param image Imagem a ser validada
-     * @return True se a imagem for válida, false caso contrário
-     */
-    private boolean isImageValid(BufferedImage image) {
-        if (image == null) {
-            showMessage("Nenhuma imagem carregada.");
-            return false;
-        }
-        return true;
-    }
-
-    /**
      * Obtém o valor do canal alpha (transparência) de um pixel
      * 
      * @param rgb Valor RGB do pixel
      * @return Valor do canal alpha (transparência)
      */
-    private int getAlpha(int rgb) {
+    protected int getA(int rgb) {
         return (rgb >> 24) & 0xFF;
+    }
+
+    /**
+     * Obtém o valor do canal vermelho (Red) de um pixel
+     * 
+     * @param rgb Valor RGB do pixel
+     * @return Valor do canal vermelho
+     */
+    protected int getR(int rgb) {
+        return (rgb >> 16) & 0xFF;
+    }
+
+    /**
+     * Obtém o valor do canal verde (Green) de um pixel
+     * 
+     * @param rgb Valor RGB do pixel
+     * @return Valor do canal verde
+     */
+    protected int getG(int rgb) {
+        return (rgb >> 8) & 0xFF;
+    }
+
+    /**
+     * Obtém o valor do canal azul (Blue) de um pixel
+     * 
+     * @param rgb Valor RGB do pixel
+     * @return Valor do canal azul
+     */
+    protected int getB(int rgb) {
+        return rgb & 0xFF;
     }
 
     /**
@@ -1922,7 +1996,7 @@ public class ImageLabFunctions {
      * 
      * @param message Texto da mensagem a ser exibida
      */
-    private void showMessage(String message) {
+    protected void showMessage(String message) {
         JOptionPane.showMessageDialog(parent, message, Constant.SYSTEM_NAME + " - Informação",
                 JOptionPane.INFORMATION_MESSAGE);
     }
