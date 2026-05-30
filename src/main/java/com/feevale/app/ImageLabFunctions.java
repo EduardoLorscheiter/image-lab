@@ -1788,12 +1788,11 @@ public class ImageLabFunctions {
      * 
      * @param originalImage Imagem original
      */
-    public BufferedImage challenge1(BufferedImage originalImage) {
+    public void challenge1(BufferedImage originalImage) {
         if (!isImageValid(originalImage))
-            return null;
+            return;
 
-        imageLabChallenge.challenge1(originalImage);
-        return null;
+        showMessage(imageLabChallenge.challenge1(originalImage));
     }
 
     /**
@@ -1801,12 +1800,11 @@ public class ImageLabFunctions {
      * 
      * @param originalImage Imagem original
      */
-    public BufferedImage challenge2(BufferedImage originalImage) {
+    public void challenge2(BufferedImage originalImage) {
         if (!isImageValid(originalImage))
-            return null;
+            return;
 
-        imageLabChallenge.challenge2(originalImage);
-        return null;
+        showMessage(imageLabChallenge.challenge2(originalImage));
     }
 
     /**
@@ -1814,12 +1812,11 @@ public class ImageLabFunctions {
      * 
      * @param originalImage Imagem original
      */
-    public BufferedImage challenge3(BufferedImage originalImage) {
+    public void challenge3(BufferedImage originalImage) {
         if (!isImageValid(originalImage))
-            return null;
+            return;
 
-        imageLabChallenge.challenge3(originalImage);
-        return null;
+        showMessage(imageLabChallenge.challenge3(originalImage));
     }
 
     /**
@@ -1827,12 +1824,11 @@ public class ImageLabFunctions {
      * 
      * @param originalImage Imagem original
      */
-    public BufferedImage challenge4(BufferedImage originalImage) {
+    public void challenge4(BufferedImage originalImage) {
         if (!isImageValid(originalImage))
-            return null;
+            return;
 
-        imageLabChallenge.challenge4(originalImage);
-        return null;
+        showMessage(imageLabChallenge.challenge4(originalImage));
     }
 
     /**
@@ -1840,12 +1836,11 @@ public class ImageLabFunctions {
      * 
      * @param originalImage Imagem original
      */
-    public BufferedImage challenge5(BufferedImage originalImage) {
+    public void challenge5(BufferedImage originalImage) {
         if (!isImageValid(originalImage))
-            return null;
+            return;
 
-        imageLabChallenge.challenge5(originalImage);
-        return null;
+        showMessage(imageLabChallenge.challenge5(originalImage));
     }
 
     /***********************************************************************************************
@@ -1876,50 +1871,6 @@ public class ImageLabFunctions {
             return image;
         }
         return grayscale(image, 1, 1, 1);
-    }
-
-    /**
-     * Verifica se um pixel é preto
-     * 
-     * @param image Imagem com o pixel a ser testado
-     * @param x     Coordenada X do ponto
-     * @param y     Coordenada Y do ponto
-     * @return True se o pixel é preto, false caso contrário
-     */
-    public boolean isBlackPixel(BufferedImage image, int x, int y) {
-        return getGray(image, x, y) < 180;
-    }
-
-    /**
-     * Verifica se um pixel é branco
-     * 
-     * @param image Imagem com o pixel a ser testado
-     * @param x     Coordenada X do ponto
-     * @param y     Coordenada Y do ponto
-     * @return True se o pixel é branco, false caso contrário
-     */
-    public boolean isWhitePixel(BufferedImage image, int x, int y) {
-        return getGray(image, x, y) > 220;
-    }
-
-    /**
-     * Obtém o valor em escala de cinza de um pixel
-     * 
-     * @param image Imagem
-     * @param x     Coordenada X do pixel
-     * @param y     Coordenada Y do pixel
-     * @return Valor médio RGB do pixel
-     */
-    private int getGray(BufferedImage image, int x, int y) {
-        // Encontra os valores RGB do pixel
-        int rgb = image.getRGB(x, y);
-        int r = getR(rgb);
-        int g = getG(rgb);
-        int b = getB(rgb);
-
-        int gray = (r + g + b) / 3;
-
-        return gray;
     }
 
     /**
@@ -1997,6 +1948,9 @@ public class ImageLabFunctions {
      * @param message Texto da mensagem a ser exibida
      */
     protected void showMessage(String message) {
+        if (message == null)
+            return;
+
         JOptionPane.showMessageDialog(parent, message, Constant.SYSTEM_NAME + " - Informação",
                 JOptionPane.INFORMATION_MESSAGE);
     }

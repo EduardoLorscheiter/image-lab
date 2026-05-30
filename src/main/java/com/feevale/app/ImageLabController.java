@@ -592,7 +592,7 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedChallenge1Item(String menuName) {
-        applyOperation(imageLabFunctions.challenge1(transformedImage), menuName, null);
+        imageLabFunctions.challenge1(transformedImage);
     }
 
     /**
@@ -601,7 +601,7 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedChallenge2Item(String menuName) {
-        applyOperation(imageLabFunctions.challenge2(transformedImage), menuName, null);
+        imageLabFunctions.challenge2(transformedImage);
     }
 
     /**
@@ -610,7 +610,7 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedChallenge3Item(String menuName) {
-        applyOperation(imageLabFunctions.challenge3(transformedImage), menuName, null);
+        imageLabFunctions.challenge3(transformedImage);
     }
 
     /**
@@ -619,7 +619,7 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedChallenge4Item(String menuName) {
-        applyOperation(imageLabFunctions.challenge4(transformedImage), menuName, null);
+        imageLabFunctions.challenge4(transformedImage);
     }
 
     /**
@@ -628,7 +628,7 @@ public class ImageLabController {
      * @param menuName Nome do menu chamador
      */
     public void selectedChallenge5Item(String menuName) {
-        applyOperation(imageLabFunctions.challenge5(transformedImage), menuName, null);
+        imageLabFunctions.challenge5(transformedImage);
     }
 
     /***********************************************************************************************

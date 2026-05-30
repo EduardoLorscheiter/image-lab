@@ -23,9 +23,12 @@ public class ImageLabChallenge {
     private static final String BLUE = "BLUE";
     private static final String YELLOW = "YELLOW";
     private static final String WHITE = "WHITE";
+    private static final String BLACK = "BLACK";
 
     // Tamanho da imagem com a letra encontrada
     private static final int LETTER_SIZE = 20;
+    // Tamanho da imagem com a região da placa encontrada
+    private static final int SIGN_SIZE = 60;
 
     // Pesos das características das letras
     private static final int WEAK_WEIGHT = 5;
@@ -36,6 +39,9 @@ public class ImageLabChallenge {
 
     // Funções de manipulação de imagens
     private ImageLabFunctions imageLabFunctions;
+
+    // Indica se deve exibir o "debug"
+    private static boolean showDebug = false;
 
     /**
      * Construtor da classe de funções do ImageLab
@@ -65,10 +71,10 @@ public class ImageLabChallenge {
      * R: 10:15
      * 
      * @param originalImage Imagem original
+     * @return Mensagem resultante do desafio
      */
-    public BufferedImage challenge1(BufferedImage originalImage) {
-        imageLabFunctions.showMessage("Desafio 1");
-        return null;
+    public String challenge1(BufferedImage originalImage) {
+        return "Desafio 1";
     }
 
     /***********************************************************************************************
@@ -86,8 +92,9 @@ public class ImageLabChallenge {
      * 6 verdes, 3 amarelos
      * 
      * @param originalImage Imagem original
+     * @return Mensagem resultante do desafio
      */
-    public BufferedImage challenge2(BufferedImage originalImage) {
+    public String challenge2(BufferedImage originalImage) {
         // Dimensões da imagem original
         int width = originalImage.getWidth();
         int height = originalImage.getHeight();
@@ -101,28 +108,22 @@ public class ImageLabChallenge {
         int blueCount = 0;
         int yellowCount = 0;
 
-        // Percorre os pixels da imagem de origem
+        // Percorre os pixels da imagem original
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                // Se o pixel já foi visitado
+                // Se o pixel já foi visitado, ignora o pixel
                 if (visited[x][y])
                     continue;
 
-                // Encontra os valores RGB do pixel
-                int rgb = originalImage.getRGB(x, y);
-                int r = imageLabFunctions.getR(rgb);
-                int g = imageLabFunctions.getG(rgb);
-                int b = imageLabFunctions.getB(rgb);
-
-                // Detecta a cor predominante com base nos valores RGB
-                String color = detectColor(r, g, b);
+                // Detecta a cor predominante no pixel
+                String color = detectColor(originalImage, x, y);
 
                 // Se não for uma cor válida, ignora o pixel
                 if (color == null)
                     continue;
 
-                // Realiza o preenchimento de região para contar o tamanho do objeto
-                int size = floodFillRegion(originalImage, visited, x, y, color);
+                // Extrai o objeto da imagem
+                int size = floodFillObject(originalImage, visited, x, y, color);
 
                 // Ignora ruído pequeno (áreas com menos de 50 pixels)
                 if (size < 50)
@@ -145,37 +146,35 @@ public class ImageLabChallenge {
             }
         }
 
-        imageLabFunctions.showMessage(redCount + " vermelhos, "
-                + blueCount + " azuis, "
-                + greenCount + " verdes, "
-                + yellowCount + " amarelos");
-
-        return originalImage;
+        return redCount + " vermelho(s), " +
+                blueCount + " azul(is), " +
+                greenCount + " verde(s), " +
+                yellowCount + " amarelo(s)";
     }
 
     /**
-     * Realiza o preenchimento de região (flood fill) na imagem
+     * Realiza o preenchimento do objeto (flood fill) da imagem
      * 
      * @param image       Imagem a ser processada
      * @param visited     Matriz para marcar os pixels já visitados
-     * @param startX      Coordenada X do ponto inicial
-     * @param startY      Coordenada Y do ponto inicial
+     * @param startX      Coordenada X do pixel inicial
+     * @param startY      Coordenada Y do pixel inicial
      * @param targetColor Cor alvo para o preenchimento
-     * @return Tamanho da região preenchida
+     * @return Tamanho do objeto preenchido
      */
-    private int floodFillRegion(BufferedImage image, boolean[][] visited, int startX, int startY, String targetColor) {
+    private int floodFillObject(BufferedImage image, boolean[][] visited, int startX, int startY, String targetColor) {
         // Dimensões da imagem
         int width = image.getWidth();
         int height = image.getHeight();
 
-        // Fila para a busca
+        // Fila do preenchimento
         Queue<Point> queue = new LinkedList<>();
 
-        // Adiciona o ponto inicial à fila
+        // Adiciona o pixel inicial à fila
         queue.add(new Point(startX, startY));
 
-        // Contador para o tamanho da região
-        int count = 0;
+        // Contador para o tamanho do objeto
+        int size = 0;
 
         // Enquanto a fila não estiver vazia
         while (!queue.isEmpty()) {
@@ -184,22 +183,16 @@ public class ImageLabChallenge {
             int x = p.x;
             int y = p.y;
 
-            // Se as coordenadas estiverem fora dos limites da imagem, ignora o ponto
+            // Se as coordenadas estiverem fora dos limites da imagem, ignora o pixel
             if (isOutOfBounds(x, y, width, height))
                 continue;
 
-            // Se o pixel já foi visitado, ignora o ponto
+            // Se o pixel já foi visitado, ignora o pixel
             if (visited[x][y])
                 continue;
 
-            // Encontra os valores RGB do pixel
-            int rgb = image.getRGB(x, y);
-            int r = imageLabFunctions.getR(rgb);
-            int g = imageLabFunctions.getG(rgb);
-            int b = imageLabFunctions.getB(rgb);
-
-            // Detecta a cor predominante com base nos valores RGB
-            String color = detectColor(r, g, b);
+            // Detecta a cor predominante no pixel
+            String color = detectColor(image, x, y);
 
             // Se não for uma cor válida ou a cor alvo, ignora o pixel
             if (color == null || !color.equals(targetColor))
@@ -208,14 +201,14 @@ public class ImageLabChallenge {
             // Indica que o pixel foi visitado
             visited[x][y] = true;
 
-            // Incrementa o contador para o tamanho da região
-            count++;
+            // Incrementa o contador para o tamanho do objeto
+            size++;
 
             // Adiciona os pixels vizinhos à fila
             addNeighbors(queue, x, y);
         }
 
-        return count;
+        return size;
     }
 
     /***********************************************************************************************
@@ -237,8 +230,9 @@ public class ImageLabChallenge {
      * R: M
      * 
      * @param originalImage Imagem original
+     * @return Mensagem resultante do desafio
      */
-    public BufferedImage challenge3(BufferedImage originalImage) {
+    public String challenge3(BufferedImage originalImage) {
         // Dimensões da imagem original
         int width = originalImage.getWidth();
         int height = originalImage.getHeight();
@@ -249,28 +243,28 @@ public class ImageLabChallenge {
         // Letras detectadas
         StringBuilder detectedLetters = new StringBuilder();
 
-        // Percorre os pixels da imagem de origem
+        // Percorre os pixels da imagem original
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                // Se o pixel já foi visitado
+                // Se o pixel já foi visitado, ignora o pixel
                 if (visited[x][y])
                     continue;
 
-                // Se o pixel não for preto
-                if (!imageLabFunctions.isBlackPixel(originalImage, x, y))
+                // Se o pixel não for preto, ignora o pixel
+                if (!isBlackPixel(originalImage, x, y))
                     continue;
 
                 // Extrai a letra da imagem
-                LetterRegion letterRegion = floodFillLetter(originalImage, visited, x, y);
+                ImageRegion letterRegion = floodFillLetter(originalImage, visited, x, y);
 
                 // Ignora ruído pequeno (áreas com menos de 20 pixels)
-                if (letterRegion.pixelCount < 20)
+                if (letterRegion.size < 20)
                     continue;
 
                 // Recorta a letra da imagem
-                BufferedImage cropped = cropLetter(originalImage, letterRegion);
+                BufferedImage cropped = cropRegion(originalImage, letterRegion);
 
-                // Normaliza a imagem contendo a letra
+                // Redimensiona a imagem contendo a letra
                 BufferedImage normalized = resizeImage(cropped, LETTER_SIZE, LETTER_SIZE);
 
                 // Reconhece a letra
@@ -288,30 +282,27 @@ public class ImageLabChallenge {
             }
         }
 
-        imageLabFunctions
-                .showMessage(detectedLetters.length() == 0 ? "Nenhuma letra detectada" : detectedLetters.toString());
-
-        return originalImage;
+        return detectedLetters.length() == 0 ? "Nenhuma letra detectada!" : detectedLetters.toString();
     }
 
     /**
-     * Realiza o preenchimento de região (flood fill) na imagem
+     * Realiza o preenchimento da letra (flood fill) na imagem
      * 
      * @param image   Imagem a ser processada
      * @param visited Matriz para marcar os pixels já visitados
-     * @param startX  Coordenada X do ponto inicial
-     * @param startY  Coordenada Y do ponto inicial
+     * @param startX  Coordenada X do pixel inicial
+     * @param startY  Coordenada Y do pixel inicial
      * @return Objeto contendo os dados da região da letra
      */
-    private LetterRegion floodFillLetter(BufferedImage image, boolean[][] visited, int startX, int startY) {
+    private ImageRegion floodFillLetter(BufferedImage image, boolean[][] visited, int startX, int startY) {
         // Dimensões da imagem
         int width = image.getWidth();
         int height = image.getHeight();
 
-        // Fila para a busca
+        // Fila do preenchimento
         Queue<Point> queue = new LinkedList<>();
 
-        // Adiciona o ponto inicial à fila
+        // Adiciona o pixel inicial à fila
         queue.add(new Point(startX, startY));
 
         // Valores mínimos e máximos do pixels da imagem
@@ -320,8 +311,8 @@ public class ImageLabChallenge {
         int maxX = startX;
         int maxY = startY;
 
-        // Contador para o tamanho da região
-        int count = 0;
+        // Contador para o tamanho da letra
+        int size = 0;
 
         // Enquanto a fila não estiver vazia
         while (!queue.isEmpty()) {
@@ -330,23 +321,23 @@ public class ImageLabChallenge {
             int x = p.x;
             int y = p.y;
 
-            // Se as coordenadas estiverem fora dos limites da imagem, ignora o ponto
+            // Se as coordenadas estiverem fora dos limites da imagem, ignora o pixel
             if (isOutOfBounds(x, y, width, height))
                 continue;
 
-            // Se o pixel já foi visitado, ignora o ponto
+            // Se o pixel já foi visitado, ignora o pixel
             if (visited[x][y])
                 continue;
 
-            // Se o pixel não for preto
-            if (!imageLabFunctions.isBlackPixel(image, x, y))
+            // Se o pixel não for preto, ignora o pixel
+            if (!isBlackPixel(image, x, y))
                 continue;
 
             // Indica que o pixel foi visitado
             visited[x][y] = true;
 
-            // Incrementa o contador para o tamanho da região
-            count++;
+            // Incrementa o contador para o tamanho da letra
+            size++;
 
             if (x < minX)
                 minX = x;
@@ -364,58 +355,7 @@ public class ImageLabChallenge {
             addNeighbors(queue, x, y);
         }
 
-        return new LetterRegion(minX, minY, maxX, maxY, count);
-    }
-
-    /**
-     * Recorta a região contendo a letra da imagem
-     * 
-     * @param image  Imagem a ser processada
-     * @param region Objeto contendo os dados da região da letra
-     * @return Imagem recortada contendo apenas a letra
-     */
-    private BufferedImage cropLetter(BufferedImage image, LetterRegion region) {
-        // Calcula as dimensões da nova imagem com base nos valores mínimos e máximos
-        int width = region.maxX - region.minX + 1;
-        int height = region.maxY - region.minY + 1;
-
-        // Cria uma nova imagem para o recorte
-        BufferedImage cropped = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-
-        // Percorre os pixels da região e copia para a nova imagem
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                int rgb = image.getRGB(region.minX + x, region.minY + y);
-                cropped.setRGB(x, y, rgb);
-            }
-        }
-
-        return cropped;
-    }
-
-    /**
-     * Redimensiona a imagem para um tamanho fixo
-     * 
-     * @param image     Imagem com a letra a ser redimensionada
-     * @param newWidth  Largura da nova imagem
-     * @param newHeight Altura da nova imagem
-     * @return Imagem redimensionada para o tamanho fixo
-     */
-    private BufferedImage resizeImage(BufferedImage image, int newWidth, int newHeight) {
-        // Cria uma nova imagem para o redimensionamento
-        BufferedImage resized = new BufferedImage(newWidth, newHeight, BufferedImage.TYPE_INT_RGB);
-
-        // Percorre os pixels da região e copia para a nova imagem
-        for (int y = 0; y < newHeight; y++) {
-            for (int x = 0; x < newWidth; x++) {
-                int originalX = x * image.getWidth() / newWidth;
-                int originalY = y * image.getHeight() / newHeight;
-                int rgb = image.getRGB(originalX, originalY);
-                resized.setRGB(x, y, rgb);
-            }
-        }
-
-        return resized;
+        return new ImageRegion(minX, minY, maxX, maxY, size);
     }
 
     /**
@@ -454,7 +394,7 @@ public class ImageLabChallenge {
         // Letra A
         if (holes == 1)
             A.score += STRONG_WEIGHT;
-        if (holes > 1)
+        if (holes != 1)
             A.score += LARGE_PENALTY;
         if (top < middle && middle < bottom)
             A.score += MEDIUM_WEIGHT;
@@ -500,7 +440,7 @@ public class ImageLabChallenge {
             X.score += MEDIUM_WEIGHT;
         if (center > 30)
             X.score += STRONG_WEIGHT;
-        if (horizontal[2] < horizontal[10] && horizontal[width - 2] < horizontal[10])
+        if (horizontal[2] > horizontal[10] && horizontal[width - 2] > horizontal[10])
             X.score += MEDIUM_WEIGHT;
 
         // Letra Y
@@ -520,6 +460,10 @@ public class ImageLabChallenge {
             Z.score += MEDIUM_WEIGHT;
         if (holes != 0)
             Z.score += LARGE_PENALTY;
+        if (middle < top && middle < bottom)
+            Z.score += MEDIUM_WEIGHT;
+        if (center > 25 && center < 30)
+            Z.score += MEDIUM_WEIGHT;
         if (horizontal[1] > 15 && horizontal[10] < 10 && horizontal[18] > 15)
             Z.score += STRONG_WEIGHT;
 
@@ -531,9 +475,7 @@ public class ImageLabChallenge {
                 best = s;
         }
 
-        // Exibe informações para debug
-        // Obs.: Se o "showDebug" for true, exibe o debug
-        boolean showDebug = false;
+        // Se exibe informações de debug
         if (showDebug) {
             StringBuilder debug = new StringBuilder();
             debug.append(matrixToString(image));
@@ -570,7 +512,7 @@ public class ImageLabChallenge {
      * @return Número de buracos na letra
      */
     private int countHolesLetter(BufferedImage image) {
-        // Dimensões da imagem com a letra
+        // Dimensões da imagem
         int width = image.getWidth();
         int height = image.getHeight();
 
@@ -583,16 +525,18 @@ public class ImageLabChallenge {
         // Percorre os pixels da imagem
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                // Se o pixel já foi visitado
+                // Se o pixel já foi visitado, ignora o pixel
                 if (visited[x][y])
                     continue;
 
-                // Se o pixel for preto
-                if (imageLabFunctions.isBlackPixel(image, x, y))
+                // Se o pixel for preto, ignora o pixel
+                if (isBlackPixel(image, x, y))
                     continue;
 
+                // Extrai o buraco da imagem
                 boolean touchesBorder = floodFillHole(image, visited, x, y);
 
+                // Se o preenchimento não tocou a borda
                 if (!touchesBorder)
                     holes++;
             }
@@ -601,16 +545,27 @@ public class ImageLabChallenge {
         return holes;
     }
 
+    /**
+     * Realiza o preenchimento de buracos (flood fill) na imagem
+     * 
+     * @param image   Imagem a ser processada
+     * @param visited Matriz para marcar os pixels já visitados
+     * @param startX  Coordenada X do pixel inicial
+     * @param startY  Coordenada Y do pixel inicial
+     * @return Se o preenchimento tocou a borda
+     */
     private boolean floodFillHole(BufferedImage image, boolean[][] visited, int startX, int startY) {
         // Dimensões da imagem
         int width = image.getWidth();
         int height = image.getHeight();
 
-        // Fila para a busca
+        // Fila do preenchimento
         Queue<Point> queue = new LinkedList<>();
 
+        // Adiciona o pixel inicial à fila
         queue.add(new Point(startX, startY));
 
+        // Indica se a região encosta em alguma borda da imagem
         boolean touchesBorder = false;
 
         // Enquanto a fila não estiver vazia
@@ -620,21 +575,22 @@ public class ImageLabChallenge {
             int x = p.x;
             int y = p.y;
 
-            // Se as coordenadas estiverem fora dos limites da imagem, ignora o ponto
+            // Se as coordenadas estiverem fora dos limites da imagem, ignora o pixel
             if (isOutOfBounds(x, y, width, height))
                 continue;
 
-            // Se o pixel já foi visitado
+            // Se o pixel já foi visitado, ignora o pixel
             if (visited[x][y])
                 continue;
 
-            // Se o pixel for preto
-            if (imageLabFunctions.isBlackPixel(image, x, y))
+            // Se o pixel for preto, ignora o pixel
+            if (isBlackPixel(image, x, y))
                 continue;
 
             // Indica que o pixel foi visitado
             visited[x][y] = true;
 
+            // Se o pixel estiver em uma das extremidades da imagem
             if (x == 0 || y == 0 || x == width - 1 || y == height - 1)
                 touchesBorder = true;
 
@@ -666,7 +622,7 @@ public class ImageLabChallenge {
 
         for (int y = startY; y < endY; y++) {
             for (int x = startX; x < endX; x++) {
-                if (imageLabFunctions.isBlackPixel(image, x, y))
+                if (isBlackPixel(image, x, y))
                     count++;
             }
         }
@@ -686,7 +642,7 @@ public class ImageLabChallenge {
         for (int y = 0; y < image.getHeight(); y++) {
             int count = 0;
             for (int x = 0; x < image.getWidth(); x++) {
-                if (imageLabFunctions.isBlackPixel(image, x, y))
+                if (isBlackPixel(image, x, y))
                     count++;
             }
             projection[y] = count;
@@ -707,7 +663,7 @@ public class ImageLabChallenge {
         for (int x = 0; x < image.getWidth(); x++) {
             int count = 0;
             for (int y = 0; y < image.getHeight(); y++) {
-                if (imageLabFunctions.isBlackPixel(image, x, y))
+                if (isBlackPixel(image, x, y))
                     count++;
             }
             projection[x] = count;
@@ -728,7 +684,7 @@ public class ImageLabChallenge {
         StringBuilder matrix = new StringBuilder();
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
-                if (imageLabFunctions.isBlackPixel(image, x, y))
+                if (isBlackPixel(image, x, y))
                     matrix.append("1");
                 else
                     matrix.append("0");
@@ -748,7 +704,7 @@ public class ImageLabChallenge {
         for (int y = 0; y < image.getHeight(); y++) {
             String line = "";
             for (int x = 0; x < image.getWidth(); x++) {
-                if (imageLabFunctions.isBlackPixel(image, x, y))
+                if (isBlackPixel(image, x, y))
                     line += "1";
                 else
                     line += "0";
@@ -756,6 +712,19 @@ public class ImageLabChallenge {
             System.out.println(line);
         }
         System.out.println("--------------------");
+    }
+
+    /**
+     * Classe para armazenar a pontuação da letra
+     */
+    private class LetterScore {
+        char letter;
+        int score;
+
+        private LetterScore(char letter) {
+            this.letter = letter;
+            this.score = 0;
+        }
     }
 
     /***********************************************************************************************
@@ -777,10 +746,401 @@ public class ImageLabChallenge {
      * R: Pare, Velocidade máxima, Pare
      * 
      * @param originalImage Imagem original
+     * @return Mensagem resultante do desafio
      */
-    public BufferedImage challenge4(BufferedImage originalImage) {
-        imageLabFunctions.showMessage("Desafio 4");
+    public String challenge4(BufferedImage originalImage) {
+        // Dimensões da imagem original
+        int width = originalImage.getWidth();
+        int height = originalImage.getHeight();
+
+        // Matriz para marcar os pixels já visitados
+        boolean[][] visited = new boolean[width][height];
+
+        // Placas detectadas
+        StringBuilder detectedSigns = new StringBuilder();
+
+        // Percorre os pixels da imagem original
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                // Se o pixel já foi visitado, ignora o pixel
+                if (visited[x][y])
+                    continue;
+
+                // Se o pixel não for vermelho, ignora o pixel
+                if (!isRedPixel(originalImage, x, y))
+                    continue;
+
+                // Extrai a região da placa da imagem
+                ImageRegion signRegion = floodFillSign(originalImage, visited, x, y);
+
+                // Marca toda a bounding box da região extraída como visitada
+                // Obs.: Já processou esta placa inteira. Não precisa mais procurar regiões
+                // vermelhas dentro dela.
+                for (int yy = signRegion.minY; yy <= signRegion.maxY; yy++) {
+                    for (int xx = signRegion.minX; xx <= signRegion.maxX; xx++) {
+                        visited[xx][yy] = true;
+                    }
+                }
+
+                // Ignora ruído pequeno (áreas com menos de 100 pixels)
+                if (signRegion.size < 100)
+                    continue;
+
+                // Recorta a região placa da imagem
+                BufferedImage cropped = cropRegion(originalImage, signRegion);
+
+                // Normaliza a imagem contendo a região da placa
+                BufferedImage normalized = resizeImage(cropped, SIGN_SIZE, SIGN_SIZE);
+
+                // Reconhece a placa
+                String sign = recognizeSign(normalized);
+
+                // Adiciona ao resultado
+                if (!sign.equals(null)) {
+                    if (detectedSigns.length() > 0)
+                        detectedSigns.append(", ");
+                    detectedSigns.append(sign);
+                }
+            }
+        }
+
+        return detectedSigns.length() == 0 ? "Nenhuma placa detectada!" : detectedSigns.toString();
+    }
+
+    /**
+     * Realiza o preenchimento da placa (flood fill) na imagem
+     * 
+     * @param image   Imagem a ser processada
+     * @param visited Matriz para marcar os pixels já visitados
+     * @param startX  Coordenada X do pixel inicial
+     * @param startY  Coordenada Y do pixel inicial
+     * @return Objeto contendo os dados da região da placa
+     */
+    private ImageRegion floodFillSign(BufferedImage image, boolean[][] visited, int startX, int startY) {
+        // Dimensões da imagem
+        int width = image.getWidth();
+        int height = image.getHeight();
+
+        // Fila do preenchimento
+        Queue<Point> queue = new LinkedList<>();
+
+        // Adiciona o pixel inicial à fila
+        queue.add(new Point(startX, startY));
+
+        // Valores mínimos e máximos do pixels da imagem
+        int minX = startX;
+        int minY = startY;
+        int maxX = startX;
+        int maxY = startY;
+
+        // Contador para o tamanho da placa
+        int size = 0;
+
+        // Enquanto a fila não estiver vazia
+        while (!queue.isEmpty()) {
+            // Remove o próximo ponto da fila, salvando suas coordenadas
+            Point p = queue.poll();
+            int x = p.x;
+            int y = p.y;
+
+            // Se as coordenadas estiverem fora dos limites da imagem, ignora o pixel
+            if (isOutOfBounds(x, y, width, height))
+                continue;
+
+            // Se o pixel já foi visitado, ignora o pixel
+            if (visited[x][y])
+                continue;
+
+            // Se o pixel não for vermelho, ignora o pixel
+            // Obs.: flood fill cresce somente na borda da placa
+            if (!isRedPixel(image, x, y))
+                continue;
+
+            // Indica que o pixel foi visitado
+            visited[x][y] = true;
+
+            // Incrementa o contador para o tamanho da letra
+            size++;
+
+            if (x < minX)
+                minX = x;
+
+            if (y < minY)
+                minY = y;
+
+            if (x > maxX)
+                maxX = x;
+
+            if (y > maxY)
+                maxY = y;
+
+            // Adiciona os pixels vizinhos à fila
+            addNeighbors(queue, x, y);
+        }
+
+        return new ImageRegion(minX, minY, maxX, maxY, size);
+    }
+
+    /**
+     * Reconhece a placa presente na imagem
+     * 
+     * @param image Imagem contendo a placa a ser reconhecida
+     * @return Placa reconhecida
+     */
+    private String recognizeSign(BufferedImage image) {
+        // Extrai características importantes da placa
+        boolean octagon = isOctagon(image);
+        boolean diagonal = hasDiagonalStripe(image);
+        boolean verticalBlackLine = hasVerticalBlackLine(image);
+
+        // Se exibe informações de debug
+        if (showDebug) {
+            signMatrixToString(image);
+            StringBuilder debug = new StringBuilder();
+            debug.append("Dados extraídos:\n");
+            debug.append("Octagon: ").append(octagon).append("\n");
+            debug.append("Diagonal: ").append(diagonal).append("\n");
+            debug.append("VerticalBlackLine: ").append(verticalBlackLine).append("\n");
+            imageLabFunctions.showMessage(debug.toString());
+        }
+
+        if (octagon && isPareSign(image))
+            return "Pare";
+
+        if (diagonal) {
+            if (verticalBlackLine)
+                return "Sentido proibido";
+            return "Proibido estacionar";
+        }
+
+        if (isSpeedSign(image))
+            return "Velocidade máxima";
+
         return null;
+    }
+
+    /**
+     * Verifica se a forma da placa se parece com um octógono
+     *
+     * @param image Imagem da placa normalizada
+     * @return True se a forma se parece com um octógono, false caso contrário
+     */
+    private boolean isOctagon(BufferedImage image) {
+        // Linhas localizadas próximas ao topo e à base da placa
+        int yTop = image.getHeight() / 6;
+        int yBottom = image.getHeight() * 5 / 6;
+
+        // Maior sequência contínua de pixels vermelhos na região superior e inferior
+        int topRun = longestHorizontalRedRun(image, yTop);
+        int bottomRun = longestHorizontalRedRun(image, yBottom);
+
+        // Converte os comprimentos para porcentagem da largura total da imagem
+        double topRatio = (double) topRun / image.getWidth();
+        double bottomRatio = (double) bottomRun / image.getWidth();
+
+        return topRatio > 0.55 && bottomRatio > 0.55;
+    }
+
+    /**
+     * Obtém o maior trecho contínuo de pixels vermelhos em uma linha horizontal da
+     * imagem
+     *
+     * @param image Imagem da placa normalizada
+     * @param y     Linha horizontal a ser analisada
+     * @return Quantidade máxima de pixels vermelhos consecutivos
+     */
+    private int longestHorizontalRedRun(BufferedImage image, int y) {
+        // Maior sequência encontrada
+        int longest = 0;
+
+        // Sequência atual em andamento
+        int current = 0;
+
+        // Percorre todos os pixels da linha horizontal
+        for (int x = 0; x < image.getWidth(); x++) {
+            // Se o pixel for vermelho
+            if (isRedPixel(image, x, y)) {
+                // Continua a sequência atual
+                current++;
+
+                // Atualiza o maior valor encontrado
+                if (current > longest)
+                    longest = current;
+            } else {
+                // Se encontrou outra cor, reinicia a contagem
+                current = 0;
+            }
+        }
+
+        return longest;
+    }
+
+    private String signMatrixToString(BufferedImage image) {
+
+        StringBuilder matrix = new StringBuilder();
+
+        for (int y = 0; y < image.getHeight(); y++) {
+
+            for (int x = 0; x < image.getWidth(); x++) {
+
+                // Detecta a cor predominante no pixel
+                String color = detectColor(image, x, y);
+
+                if (RED.equals(color))
+                    matrix.append("R");
+                else if (WHITE.equals(color))
+                    matrix.append("W");
+                else if (BLACK.equals(color))
+                    matrix.append("B");
+                else
+                    matrix.append("?");
+            }
+
+            matrix.append("\n");
+        }
+
+        matrix.append("-----------------------------------\n");
+
+        return matrix.toString();
+    }
+
+    /**
+     * Verifica se possui uma faixa diagonal vermelha
+     */
+    private boolean hasDiagonalStripe(BufferedImage image) {
+
+        int consecutiveRed = 0;
+        int maxConsecutiveRed = 0;
+
+        int centerStartX = image.getWidth() / 4;
+        int centerEndX = (image.getWidth() / 4) * 3;
+
+        int centerStartY = image.getHeight() / 4;
+        int centerEndY = (image.getHeight() / 4) * 3;
+
+        for (int y = centerStartY; y < centerEndY; y++) {
+
+            int x = (int) ((double) y / image.getHeight() * image.getWidth());
+
+            // só considera se estiver no centro
+            if (x < centerStartX || x > centerEndX)
+                continue;
+
+            boolean foundRed = false;
+
+            for (int offset = -5; offset <= 5; offset++) {
+
+                int px = x + offset;
+
+                if (px < 0 || px >= image.getWidth())
+                    continue;
+
+                // Detecta a cor predominante no pixel
+                String color = detectColor(image, px, y);
+
+                if (RED.equals(color)) {
+                    foundRed = true;
+                    break;
+                }
+            }
+
+            if (foundRed) {
+
+                consecutiveRed++;
+
+                if (consecutiveRed > maxConsecutiveRed)
+                    maxConsecutiveRed = consecutiveRed;
+
+            } else {
+
+                consecutiveRed = 0;
+            }
+        }
+
+        return maxConsecutiveRed > image.getHeight() * 0.20;
+    }
+
+    private boolean isPareSign(BufferedImage image) {
+
+        int red = 0;
+        int total = 0;
+
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+
+                total++;
+
+                // Detecta a cor predominante no pixel
+                String color = detectColor(image, x, y);
+
+                if (RED.equals(color))
+                    red++;
+            }
+        }
+
+        double redRatio = (double) red / total;
+
+        return redRatio > 0.30
+                && !isSpeedSign(image);
+    }
+
+    private boolean isSpeedSign(BufferedImage image) {
+
+        int startX = image.getWidth() / 4;
+        int endX = (image.getWidth() / 4) * 3;
+
+        int startY = image.getHeight() / 4;
+        int endY = (image.getHeight() / 4) * 3;
+
+        int white = 0;
+        int black = 0;
+        int total = 0;
+
+        for (int y = startY; y < endY; y++) {
+            for (int x = startX; x < endX; x++) {
+
+                total++;
+
+                // Detecta a cor predominante no pixel
+                String color = detectColor(image, x, y);
+
+                if (WHITE.equals(color))
+                    white++;
+
+                if (isBlackPixel(image, x, y))
+                    black++;
+            }
+        }
+
+        double whiteRatio = (double) white / total;
+        double blackRatio = (double) black / total;
+
+        return whiteRatio > 0.55
+                && blackRatio > 0.03;
+    }
+
+    private boolean hasVerticalBlackLine(BufferedImage image) {
+
+        int maxBlackInColumn = 0;
+
+        int startX = image.getWidth() / 3;
+        int endX = image.getWidth() * 2 / 3;
+
+        for (int x = startX; x < endX; x++) {
+
+            int black = 0;
+
+            for (int y = 0; y < image.getHeight(); y++) {
+
+                if (isBlackPixel(image, x, y))
+                    black++;
+            }
+
+            if (black > maxBlackInColumn)
+                maxBlackInColumn = black;
+        }
+
+        return maxBlackInColumn > image.getHeight() * 0.40;
     }
 
     /***********************************************************************************************
@@ -799,51 +1159,74 @@ public class ImageLabChallenge {
      * R: Maior = 7 | Menor = 7
      * 
      * @param originalImage Imagem original
+     * @return Mensagem resultante do desafio
      */
-    public BufferedImage challenge5(BufferedImage originalImage) {
-        imageLabFunctions.showMessage("Desafio 5");
-        return null;
+    public String challenge5(BufferedImage originalImage) {
+        return "Desafio 5";
     }
 
     /***********************************************************************************************
      * Funções gerais
      ***********************************************************************************************/
     /**
-     * Testa se o ponto está fora dos limites da imagem
+     * Verifica se um pixel é vermelho
      * 
-     * @param x      Coordenada X do ponto
-     * @param y      Coordenada Y do ponto
-     * @param width  Largura da imagem
-     * @param height Altura da imagem
-     * @return True se o ponto está fora dos limites da imagem, false caso contrário
+     * @param image Imagem com o pixel a ser testado
+     * @param x     Coordenada X do pixel
+     * @param y     Coordenada Y do pixel
+     * @return True se o pixel é vermelho, false caso contrário
      */
-    private boolean isOutOfBounds(int x, int y, int width, int height) {
-        return x < 0 || y < 0 || x >= width || y >= height;
+    private boolean isRedPixel(BufferedImage image, int x, int y) {
+        return isPixelColor(image, x, y, RED);
     }
 
     /**
-     * Adiciona os pixels vizinhos à fila
+     * Verifica se um pixel é preto
      * 
-     * @param queue Fila da busca
-     * @param x     Coordenada X do ponto
-     * @param y     Coordenada Y do ponto
+     * @param image Imagem com o pixel a ser testado
+     * @param x     Coordenada X do pixel
+     * @param y     Coordenada Y do pixel
+     * @return True se o pixel é preto, false caso contrário
      */
-    private void addNeighbors(Queue<Point> queue, int x, int y) {
-        queue.add(new Point(x + 1, y));
-        queue.add(new Point(x - 1, y));
-        queue.add(new Point(x, y + 1));
-        queue.add(new Point(x, y - 1));
+    private boolean isBlackPixel(BufferedImage image, int x, int y) {
+        return isPixelColor(image, x, y, BLACK);
     }
 
     /**
-     * Detecta a cor predominante com base nos valores RGB
+     * Verifica se um pixel possui a cor informada
      * 
-     * @param r Valor do canal vermelho (0-255)
-     * @param g Valor do canal verde (0-255)
-     * @param b Valor do canal azul (0-255)
+     * @param image         Imagem com o pixel a ser testado
+     * @param x             Coordenada X do pixel
+     * @param y             Coordenada Y do pixel
+     * @param expectedColor Cor esperada para o pixel
+     * @return True se o pixel possuir a cor informada, false caso contrário
+     */
+    private boolean isPixelColor(BufferedImage image, int x, int y, String expectedColor) {
+        // Detecta a cor predominante no pixel
+        String color = detectColor(image, x, y);
+
+        // Se o pixel não for da cor esperada
+        if (!expectedColor.equals(color))
+            return false;
+
+        return true;
+    }
+
+    /**
+     * Detecta a cor predominante no pixel
+     * 
+     * @param image Imagem a ser processada
+     * @param x     Coordenada X do pixel
+     * @param y     Coordenada Y do pixel
      * @return String representando a cor detectada
      */
-    private String detectColor(int r, int g, int b) {
+    private String detectColor(BufferedImage image, int x, int y) {
+        // Encontra os valores RGB do pixel
+        int rgb = image.getRGB(x, y);
+        int r = imageLabFunctions.getR(rgb);
+        int g = imageLabFunctions.getG(rgb);
+        int b = imageLabFunctions.getB(rgb);
+
         // Cor vermelha
         if (r > 150 && g < 100 && b < 100)
             return RED;
@@ -864,33 +1247,115 @@ public class ImageLabChallenge {
         if (r > 240 && g > 240 && b > 240)
             return WHITE;
 
+        // Cor preta
+        if (r < 100 && g < 100 && b < 100)
+            return BLACK;
+
         return null;
     }
 
-    private class LetterRegion {
+    /**
+     * Testa se o ponto está fora dos limites da imagem
+     * 
+     * @param x      Coordenada X do pixel
+     * @param y      Coordenada Y do pixel
+     * @param width  Largura da imagem
+     * @param height Altura da imagem
+     * @return True se o ponto está fora dos limites da imagem, false caso contrário
+     */
+    private boolean isOutOfBounds(int x, int y, int width, int height) {
+        return x < 0 || y < 0 || x >= width || y >= height;
+    }
+
+    /**
+     * Adiciona os pixels vizinhos à fila
+     * 
+     * @param queue Fila da busca
+     * @param x     Coordenada X do pixel
+     * @param y     Coordenada Y do pixel
+     */
+    private void addNeighbors(Queue<Point> queue, int x, int y) {
+        queue.add(new Point(x + 1, y));
+        queue.add(new Point(x - 1, y));
+        queue.add(new Point(x, y + 1));
+        queue.add(new Point(x, y - 1));
+    }
+
+    /**
+     * Recorta uma região da imagem
+     * 
+     * @param image       Imagem a ser processada
+     * @param imageRegion Objeto contendo os dados da região da imagem
+     * @return Imagem recortada contendo apenas a região
+     */
+    private BufferedImage cropRegion(BufferedImage image, ImageRegion imageRegion) {
+        // Define os valores mínimos da imagem a ser processada
+        int minX = Math.max(0, imageRegion.minX);
+        int minY = Math.max(0, imageRegion.minY);
+
+        // Define os valores máximos da imagem a ser processada
+        int maxX = Math.min(image.getWidth() - 1, imageRegion.maxX);
+        int maxY = Math.min(image.getHeight() - 1, imageRegion.maxY);
+
+        // Calcula as dimensões da nova imagem com base nos valores mínimos e máximos
+        int width = maxX - minX + 1;
+        int height = maxY - minY + 1;
+
+        // Cria uma nova imagem para o recorte
+        BufferedImage cropped = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+
+        // Percorre os pixels da região e copia para a nova imagem
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int rgb = image.getRGB(minX + x, minY + y);
+                cropped.setRGB(x, y, rgb);
+            }
+        }
+
+        return cropped;
+    }
+
+    /**
+     * Redimensiona a imagem
+     * 
+     * @param image     Imagem a ser redimensionada
+     * @param newWidth  Largura da nova imagem
+     * @param newHeight Altura da nova imagem
+     * @return Imagem redimensionada
+     */
+    private BufferedImage resizeImage(BufferedImage image, int newWidth, int newHeight) {
+        // Cria uma nova imagem para o redimensionamento
+        BufferedImage resized = new BufferedImage(newWidth, newHeight, BufferedImage.TYPE_INT_RGB);
+
+        // Percorre os pixels da região e copia para a nova imagem
+        for (int y = 0; y < newHeight; y++) {
+            for (int x = 0; x < newWidth; x++) {
+                int originalX = x * image.getWidth() / newWidth;
+                int originalY = y * image.getHeight() / newHeight;
+                int rgb = image.getRGB(originalX, originalY);
+                resized.setRGB(x, y, rgb);
+            }
+        }
+
+        return resized;
+    }
+
+    /**
+     * Classe para armazenar dados de regiões da imagem
+     */
+    private class ImageRegion {
         int minX;
         int minY;
         int maxX;
         int maxY;
-        int pixelCount;
+        int size;
 
-        public LetterRegion(int minX, int minY, int maxX, int maxY, int pixelCount) {
+        private ImageRegion(int minX, int minY, int maxX, int maxY, int size) {
             this.minX = minX;
             this.minY = minY;
             this.maxX = maxX;
             this.maxY = maxY;
-            this.pixelCount = pixelCount;
-        }
-    }
-
-    private class LetterScore {
-
-        char letter;
-        int score;
-
-        public LetterScore(char letter) {
-            this.letter = letter;
-            this.score = 0;
+            this.size = size;
         }
     }
 }
