@@ -281,12 +281,12 @@ public class ImageLabFunctions {
         if (!isImageValid(originalImage))
             return null;
 
+        // Cria uma imagem com as características da imagem original
+        BufferedImage transformedImage = createImage(originalImage);
+
         // Dimensões da imagem original
         int widthX = originalImage.getWidth();
         int heightY = originalImage.getHeight();
-
-        // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, originalImage.getType());
 
         // Centro da imagem original
         double halfX = widthX / 2.0;
@@ -355,16 +355,12 @@ public class ImageLabFunctions {
         if (!isImageValid(originalImage))
             return null;
 
-        // Dimensões da imagem original
-        int widthX = originalImage.getWidth();
-        int heightY = originalImage.getHeight();
+        // Cria uma imagem com as características da imagem original
+        BufferedImage transformedImage = createImage(originalImage);
 
-        // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, originalImage.getType());
-
-        // Percorre os pixels da imagem de origem
-        for (int y = 0; y < heightY; y++) {
-            for (int x = 0; x < widthX; x++) {
+        // Percorre os pixels da imagem original
+        for (int y = 0; y < originalImage.getHeight(); y++) {
+            for (int x = 0; x < originalImage.getWidth(); x++) {
                 // Encontra os valores RGB do pixel
                 int rgb = originalImage.getRGB(x, y);
                 int r = getR(rgb);
@@ -421,16 +417,12 @@ public class ImageLabFunctions {
         if (!isImageValid(originalImage))
             return null;
 
-        // Dimensões da imagem original
-        int widthX = originalImage.getWidth();
-        int heightY = originalImage.getHeight();
+        // Cria uma imagem com as características da imagem original
+        BufferedImage transformedImage = createImage(originalImage);
 
-        // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, originalImage.getType());
-
-        // Percorre os pixels da imagem de origem
-        for (int y = 0; y < heightY; y++) {
-            for (int x = 0; x < widthX; x++) {
+        // Percorre os pixels da imagem original
+        for (int y = 0; y < originalImage.getHeight(); y++) {
+            for (int x = 0; x < originalImage.getWidth(); x++) {
                 // Encontra os valores RGB do pixel
                 int rgb = originalImage.getRGB(x, y);
                 int r = getR(rgb);
@@ -517,17 +509,13 @@ public class ImageLabFunctions {
         if (!isImageValid(grayImage))
             return null;
 
-        // Dimensões da imagem original
-        int widthX = grayImage.getWidth();
-        int heightY = grayImage.getHeight();
+        // Cria uma imagem com as características da imagem em tons de cinza
+        BufferedImage transformedImage = createImage(grayImage);
 
-        // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, grayImage.getType());
-
-        // Percorre os pixels da imagem de origem
+        // Percorre os pixels da imagem em tons de cinza
         // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
-        for (int y = 1; y < heightY - 1; y++) {
-            for (int x = 1; x < widthX - 1; x++) {
+        for (int y = 1; y < grayImage.getHeight() - 1; y++) {
+            for (int x = 1; x < grayImage.getWidth() - 1; x++) {
                 // Calcula a moda dos valores da vizinhança
                 int[] values = getNeighborhoodValues(grayImage, y, x);
                 int mode = getMode(values);
@@ -578,17 +566,13 @@ public class ImageLabFunctions {
         if (!isImageValid(grayImage))
             return null;
 
-        // Dimensões da imagem original
-        int widthX = grayImage.getWidth();
-        int heightY = grayImage.getHeight();
+        // Cria uma imagem com as características da imagem em tons de cinza
+        BufferedImage transformedImage = createImage(grayImage);
 
-        // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, grayImage.getType());
-
-        // Percorre os pixels da imagem de origem
+        // Percorre os pixels da imagem em tons de cinza
         // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
-        for (int y = 1; y < heightY - 1; y++) {
-            for (int x = 1; x < widthX - 1; x++) {
+        for (int y = 1; y < grayImage.getHeight() - 1; y++) {
+            for (int x = 1; x < grayImage.getWidth() - 1; x++) {
                 // Calcula a mediana dos valores da vizinhança
                 int[] values = getNeighborhoodValues(grayImage, y, x);
                 Arrays.sort(values);
@@ -657,14 +641,14 @@ public class ImageLabFunctions {
         if (!isImageValid(grayImage))
             return null;
 
-        // Dimensões da imagem original
+        // Cria uma imagem com as características da imagem em tons de cinza
+        BufferedImage transformedImage = createImage(grayImage);
+
+        // Dimensões da imagem em tons de cinza
         int widthX = grayImage.getWidth();
         int heightY = grayImage.getHeight();
 
-        // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, grayImage.getType());
-
-        // Percorre os pixels da imagem de origem
+        // Percorre os pixels da imagem em tons de cinza
         // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
         for (int y = 1; y < heightY - 1; y++) {
             for (int x = 1; x < widthX - 1; x++) {
@@ -904,17 +888,13 @@ public class ImageLabFunctions {
         // pixel
         double gm1, gm2, gm3, gm4, gm5, gm6, gm7, gm8, g;
 
-        // Dimensões da imagem original
-        int widthX = grayImage.getWidth();
-        int heightY = grayImage.getHeight();
+        // Cria uma imagem com as características da imagem em tons de cinza
+        BufferedImage transformedImage = createImage(grayImage);
 
-        // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, grayImage.getType());
-
-        // Percorre os pixels da imagem de origem
+        // Percorre os pixels da imagem em tons de cinza
         // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
-        for (int y = 1; y < heightY - 1; y++) {
-            for (int x = 1; x < widthX - 1; x++) {
+        for (int y = 1; y < grayImage.getHeight() - 1; y++) {
+            for (int x = 1; x < grayImage.getWidth() - 1; x++) {
                 // Calcula os gradientes no eixo X e Y usando as máscaras de Roberts ou Sobel
                 gm1 = gm2 = gm3 = gm4 = gm5 = gm6 = gm7 = gm8 = g = 0;
                 // Percorre a máscara
@@ -1011,17 +991,13 @@ public class ImageLabFunctions {
         // Variáveis para armazenar os gradientes no eixo X e Y e o valor final do pixel
         double gx, gy, g;
 
-        // Dimensões da imagem original
-        int widthX = grayImage.getWidth();
-        int heightY = grayImage.getHeight();
+        // Cria uma imagem com as características da imagem em tons de cinza
+        BufferedImage transformedImage = createImage(grayImage);
 
-        // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, grayImage.getType());
-
-        // Percorre os pixels da imagem de origem
+        // Percorre os pixels da imagem em tons de cinza
         // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
-        for (int y = 1; y < heightY - 1; y++) {
-            for (int x = 1; x < widthX - 1; x++) {
+        for (int y = 1; y < grayImage.getHeight() - 1; y++) {
+            for (int x = 1; x < grayImage.getWidth() - 1; x++) {
                 // Calcula os gradientes no eixo X e Y usando as máscaras de Roberts, Marr &
                 // Hildreth ou Sobel
                 gx = gy = g = 0;
@@ -1070,12 +1046,8 @@ public class ImageLabFunctions {
         // Variáveis para armazenar os gradientes no eixo X e Y e o valor final do pixel
         double gx, gy;
 
-        // Dimensões da imagem original
-        int widthX = grayImage.getWidth();
-        int heightY = grayImage.getHeight();
-
-        // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, grayImage.getType());
+        // Cria uma imagem com as características da imagem em tons de cinza
+        BufferedImage transformedImage = createImage(grayImage);
 
         // 1ª etapa: Suavização: Aplicar o filtro Gaussiano para suavizar a imagem
 
@@ -1099,11 +1071,15 @@ public class ImageLabFunctions {
                 { -1, -2, -1 }
         };
 
+        // Dimensões da imagem em tons de cinza
+        int widthX = grayImage.getWidth();
+        int heightY = grayImage.getHeight();
+
         // Matrizes para armazenar a magnitude e a direção do gradiente
         double[][] gradient = new double[widthX][heightY];
         double[][] direction = new double[widthX][heightY];
 
-        // Percorre os pixels da imagem de origem
+        // Percorre os pixels da imagem em tons de cinza
         // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
         for (int y = 1; y < heightY - 1; y++) {
             for (int x = 1; x < widthX - 1; x++) {
@@ -1137,7 +1113,7 @@ public class ImageLabFunctions {
         // Matriz para armazenar os valores após a supressão de não-máximos
         double[][] suppressed = new double[widthX][heightY];
 
-        // Percorre os pixels da imagem de origem
+        // Percorre os pixels da imagem em tons de cinza
         // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
         for (int y = 1; y < heightY - 1; y++) {
             for (int x = 1; x < widthX - 1; x++) {
@@ -1176,7 +1152,7 @@ public class ImageLabFunctions {
 
         // 4ª etapa: Limiar Histerese: Aplicar dois limiares: T_alto e T_baixo.
 
-        // Percorre os pixels da imagem de origem
+        // Percorre os pixels da imagem em tons de cinza
         // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
         for (int y = 1; y < heightY - 1; y++) {
             for (int x = 1; x < widthX - 1; x++) {
@@ -1201,7 +1177,7 @@ public class ImageLabFunctions {
             }
         }
 
-        // Percorre os pixels da imagem de origem
+        // Percorre os pixels da imagem em tons de cinza
         // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
         for (int y = 1; y < heightY - 1; y++) {
             for (int x = 1; x < widthX - 1; x++) {
@@ -1248,16 +1224,12 @@ public class ImageLabFunctions {
         // Garante que a imagem esteja em tons de cinza para aplicar o threshold
         BufferedImage grayImage = ensureGray(originalImage);
 
-        // Dimensões da imagem original
-        int widthX = originalImage.getWidth();
-        int heightY = originalImage.getHeight();
+        // Cria uma imagem com as características da imagem original
+        BufferedImage transformedImage = createImage(originalImage);
 
-        // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, originalImage.getType());
-
-        // Percorre os pixels da imagem de origem
-        for (int y = 0; y < heightY; y++) {
-            for (int x = 0; x < widthX; x++) {
+        // Percorre os pixels da imagem original
+        for (int y = 0; y < originalImage.getHeight(); y++) {
+            for (int x = 0; x < originalImage.getWidth(); x++) {
                 // Converte para cinza
                 int gray = grayImage.getRGB(x, y) & 0xFF;
 
@@ -1343,17 +1315,13 @@ public class ImageLabFunctions {
         // Tamanho do elemento estruturante (3x3)
         final int STRUCTURING_ELEMENT_SIZE = 3;
 
-        // Dimensões da imagem original
-        int widthX = binaryImage.getWidth();
-        int heightY = binaryImage.getHeight();
+        // Cria uma imagem com as características da imagem binária
+        BufferedImage transformedImage = createImage(binaryImage);
 
-        // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, binaryImage.getType());
-
-        // Percorre os pixels da imagem de origem
+        // Percorre os pixels da imagem binária
         // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
-        for (int y = 1; y < heightY - 1; y++) {
-            for (int x = 1; x < widthX - 1; x++) {
+        for (int y = 1; y < binaryImage.getHeight() - 1; y++) {
+            for (int x = 1; x < binaryImage.getWidth() - 1; x++) {
 
                 // Matriz da vizinhança 3x3
                 int[][] neighborhood = new int[STRUCTURING_ELEMENT_SIZE][STRUCTURING_ELEMENT_SIZE];
@@ -1413,17 +1381,13 @@ public class ImageLabFunctions {
         // Tamanho do elemento estruturante (3x3)
         final int STRUCTURING_ELEMENT_SIZE = 3;
 
-        // Dimensões da imagem original
-        int widthX = binaryImage.getWidth();
-        int heightY = binaryImage.getHeight();
+        // Cria uma imagem com as características da imagem binária
+        BufferedImage transformedImage = createImage(binaryImage);
 
-        // Cria a imagem como cópia da imagem original
-        BufferedImage transformedImage = new BufferedImage(widthX, heightY, binaryImage.getType());
-
-        // Percorre os pixels da imagem de origem
+        // Percorre os pixels da imagem binária
         // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
-        for (int y = 1; y < heightY - 1; y++) {
-            for (int x = 1; x < widthX - 1; x++) {
+        for (int y = 1; y < binaryImage.getHeight() - 1; y++) {
+            for (int x = 1; x < binaryImage.getWidth() - 1; x++) {
 
                 // Matriz da vizinhança 3x3
                 int[][] neighborhood = new int[STRUCTURING_ELEMENT_SIZE][STRUCTURING_ELEMENT_SIZE];
@@ -1484,10 +1448,6 @@ public class ImageLabFunctions {
         if (!isImageValid(originalImage))
             return null;
 
-        // Dimensões da imagem original
-        int widthX = originalImage.getWidth();
-        int heightY = originalImage.getHeight();
-
         // Cria a imagem como cópia da imagem original, porém em tons de cinza
         BufferedImage transformedImage = ensureGray(originalImage);
 
@@ -1508,12 +1468,12 @@ public class ImageLabFunctions {
             step++;
 
             // Cria uma nova imagem para armazenar os resultados da iteração atual
-            BufferedImage resultImage = new BufferedImage(widthX, heightY, transformedImage.getType());
+            BufferedImage resultImage = createImage(transformedImage);
 
-            // Percorre os pixels da imagem de origem
+            // Percorre os pixels da imagem original
             // Obs.: Pula as bordas para evitar acessar pixels fora da imagem
-            for (int x = 1; x < widthX - 1; x++) {
-                for (int y = 1; y < heightY - 1; y++) {
+            for (int x = 1; x < originalImage.getWidth() - 1; x++) {
+                for (int y = 1; y < originalImage.getHeight() - 1; y++) {
                     // Obtém o valor do pixel atual
                     int currentPixel = transformedImage.getRGB(x, y) & 0xFF;
 
@@ -1857,6 +1817,7 @@ public class ImageLabFunctions {
             showMessage("Nenhuma imagem carregada.");
             return false;
         }
+
         return true;
     }
 
@@ -1866,10 +1827,11 @@ public class ImageLabFunctions {
      * @param image Imagem a ser verificada
      * @return Imagem em tons de cinza
      */
-    public BufferedImage ensureGray(BufferedImage image) {
+    private BufferedImage ensureGray(BufferedImage image) {
         if (isGrayImage(image)) {
             return image;
         }
+
         return grayscale(image, 1, 1, 1);
     }
 
@@ -1900,6 +1862,16 @@ public class ImageLabFunctions {
         }
 
         return true;
+    }
+
+    /**
+     * Cria uma nova imagem com as mesmas dimensões e tipo da imagem
+     * 
+     * @param image Imagem usada como referência para criar a nova imagem
+     * @return Nova imagem
+     */
+    protected BufferedImage createImage(BufferedImage image) {
+        return new BufferedImage(image.getWidth(), image.getHeight(), image.getType());
     }
 
     /**
