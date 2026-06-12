@@ -420,7 +420,7 @@ public class ImageLabWindow extends JFrame {
         if (image == null)
             return;
 
-        JLabel originalImageLabel = new JLabel(new ImageIcon(image));
+        JLabel originalImageLabel = new JLabel(resizeToFit(image, originalImagePanel));
         originalImagePanel.removeAll();
         originalImagePanel.add(originalImageLabel, BorderLayout.CENTER);
         originalImagePanel.revalidate();
@@ -436,11 +436,49 @@ public class ImageLabWindow extends JFrame {
         if (image == null)
             return;
 
-        JLabel transformedImageLabel = new JLabel(new ImageIcon(image));
+        JLabel transformedImageLabel = new JLabel(resizeToFit(image, transformedImagePanel));
         transformedImagePanel.removeAll();
         transformedImagePanel.add(transformedImageLabel, BorderLayout.CENTER);
         transformedImagePanel.revalidate();
         transformedImagePanel.repaint();
+    }
+
+    /**
+     * Redimensiona uma imagem para que ela se ajuste ao tamanho disponível de um
+     * painel, mantendo a proporção original
+     *
+     * @param image Imagem original que será redimensionada
+     * @param panel Painel que define os limites máximos de exibição
+     * @return ImageIcon contendo a imagem redimensionada proporcionalmente
+     */
+    private ImageIcon resizeToFit(BufferedImage image, JPanel panel) {
+        // Dimensões da imagem
+        int imageWidth = image.getWidth();
+        int imageHeight = image.getHeight();
+
+        // Dimensões do painel
+        int panelWidth = panel.getWidth();
+        int panelHeight = panel.getHeight();
+
+        // Se a imagem já cabe no painel, não redimensiona
+        if (imageWidth <= panelWidth && imageHeight <= panelHeight) {
+            return new ImageIcon(image);
+        }
+
+        // Calcula o fator de escala horizontal e vertical
+        double scaleX = (double) panelWidth / imageWidth;
+        double scaleY = (double) panelHeight / imageHeight;
+        // Escolhe o menor fator para manter a proporção e evitar corte
+        double scale = Math.min(scaleX, scaleY);
+
+        // Calcula novas dimensões mantendo proporção
+        int newWidth = (int) (imageWidth * scale);
+        int newHeight = (int) (imageHeight * scale);
+
+        // Redimensiona a imagem com suavização para melhor qualidade visual
+        Image scaled = image.getScaledInstance(newWidth, newHeight, Image.SCALE_SMOOTH);
+
+        return new ImageIcon(scaled);
     }
 
     /**
@@ -469,10 +507,9 @@ public class ImageLabWindow extends JFrame {
             thumbnail.setCursor(new Cursor(Cursor.HAND_CURSOR));
             thumbnail.setToolTipText(
                     "<html>" +
-                    "<b>" + formattedOperation + "</b><br>" +
-                    "Dimensões: " + image.getWidth() + "x" + image.getHeight() +
-                    "</html>"
-            );
+                            "<b>" + formattedOperation + "</b><br>" +
+                            "Dimensões: " + image.getWidth() + "x" + image.getHeight() +
+                            "</html>");
 
             int index = i;
 

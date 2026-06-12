@@ -15,33 +15,59 @@ import java.awt.Point;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 
+import javax.swing.JFrame;
+
+import com.feevale.util.DebugBuilder;
+
 public class ImageLabChallenge {
-    // Constantes para as cores
-    private static final String RED = "RED";
-    private static final String GREEN = "GREEN";
-    private static final String BLUE = "BLUE";
-    private static final String YELLOW = "YELLOW";
-    private static final String WHITE = "WHITE";
-    private static final String BLACK = "BLACK";
+    // Referência para a janela principal
+    private JFrame parent;
+
+    // Funções de manipulação de imagens
+    private ImageLabFunctions imageLabFunctions;
+
+    // Tipos de cores
+    private enum ColorType {
+        RED,
+        GREEN,
+        BLUE,
+        YELLOW,
+        WHITE,
+        BLACK
+    }
 
     // Tamanho da imagem com o caractere encontrado
     private static final int CHARACTER_SIZE = 20;
     // Tamanho da imagem com a região da placa encontrada
     private static final int SIGN_SIZE = 50;
 
-    // Pesos das características das letras
+    // Tamanho mínimo do relógio
+    private static final int MIN_CLOCK_SIZE = 100;
+    // Tamanho mínimo do caractere
+    private static final int MIN_CARACTERE_SIZE = 20;
+    // Tamanho mínimo de objeto
+    private static final int MIN_OBJECT_SIZE = 20;
+    // Tamanho mínimo da placa
+    private static final int MIN_SIGN_SIZE = 100;
+
+    // Tamanho do raio de busca ao redor do centro do relógio
+    private static final int HAND_CENTER_RADIUS = 20;
+
+    // Distância para a busca de continuidade de pixels
+    private static final int CONTINUITY_SEARCH_DISTANCE = 50;
+
+    // Pesos das características dos caracteres
     private static final int WEAK_WEIGHT = 5;
     private static final int MEDIUM_WEIGHT = 10;
     private static final int STRONG_WEIGHT = 20;
     // Pesos para as penalidades
     private static final int LARGE_PENALTY = -15;
-
-    // Funções de manipulação de imagens
-    private ImageLabFunctions imageLabFunctions;
 
     // Indica se deve exibir o "debug"
     private static boolean showDebug = true;
@@ -49,9 +75,11 @@ public class ImageLabChallenge {
     /**
      * Construtor da classe de funções do ImageLab
      * 
+     * @param parent            Referência para a janela principal
      * @param imageLabFunctions Referência para as funções do ImageLab
      */
-    protected ImageLabChallenge(ImageLabFunctions imageLabFunctions) {
+    protected ImageLabChallenge(JFrame parent, ImageLabFunctions imageLabFunctions) {
+        this.parent = parent;
         this.imageLabFunctions = imageLabFunctions;
     }
 
@@ -77,7 +105,621 @@ public class ImageLabChallenge {
      * @return Mensagem resultante do desafio
      */
     protected String challenge1(BufferedImage originalImage) {
-        return "Desafio 1";
+        // Cria um DebugBuilder para armazenar informações de debug
+        DebugBuilder debug = new DebugBuilder(parent, showDebug);
+
+        // Cria uma imagem com as características de outra imagem aplicando um threshold
+        BufferedImage thresholdImage = createThresholdImage(originalImage, 220);
+
+        // Extrai a região do relógio da imagem
+        ImageRegion clockRegion = findClock(thresholdImage, debug);
+        if (clockRegion == null)
+            return "Relógio não encontrado!";
+
+        // Localiza regiões do centro da imagem candidatas a serem ponteiros do relógio
+        List<ClockPoint> candidatesClockHands = findCandidatesClockHands(thresholdImage, clockRegion, debug);
+        if (candidatesClockHands == null || candidatesClockHands.isEmpty())
+            return "Centro dos ponteiros do relógio não encontrado!";
+
+        // Localiza os principais ângulos candidatos a ponteiros do relógio
+        List<HandAngle> mainAngles = findMainAngles(candidatesClockHands, debug);
+        if (mainAngles.size() < 2)
+            return "Não foi possível detectar os ponteiros!";
+
+        // Seleciona o ponteiro dos minutos e das horas
+        HandAngle minuteHand = selectMinuteHand(mainAngles, debug);
+        HandAngle hourHand = selectHourHand(mainAngles, debug);
+
+        // Encontra os minutos e as horas
+        int minutes = angleToMinutes(minuteHand.angle);
+        int hour = angleToHour(hourHand.angle, minutes);
+
+        // Exibe informações de debug
+        debug.show();
+
+        return String.format("%02d:%02d", hour, minutes);
+    }
+
+    /**
+     * Realiza a busca do relógio (flood fill) na imagem
+     * 
+     * @param image Imagem a ser processada
+     * @param debug DebugBuilder para armazenar informações de debug
+     * @return Objeto contendo os dados do relógio
+     */
+    private ImageRegion findClock(BufferedImage image, DebugBuilder debug) {
+        // Dimensões da imagem a ser processada
+        int width = image.getWidth();
+        int height = image.getHeight();
+
+        // Matriz para marcar os pixels já visitados
+        boolean[][] visited = new boolean[width][height];
+
+        // Objeto para armazenar os dados do relógio encontrado
+        ImageRegion clock = null;
+
+        // Percorre os pixels da imagem
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                // Se o pixel já foi visitado, ignora o pixel
+                if (visited[x][y])
+                    continue;
+
+                // Se o pixel não for preto, ignora o pixel
+                if (!isBlackPixel(image, x, y))
+                    continue;
+
+                // Extrai o objeto da imagem
+                ImageRegion clockRegion = floodFillClock(image, visited, x, y);
+
+                // Marca toda a bounding box da região extraída como visitada
+                // Obs.: Já processou este relógio inteiro. Não precisa mais procurar regiões.
+                for (int yy = clockRegion.minY; yy <= clockRegion.maxY; yy++) {
+                    for (int xx = clockRegion.minX; xx <= clockRegion.maxX; xx++) {
+                        visited[xx][yy] = true;
+                    }
+                }
+
+                // Ignora ruído pequeno
+                if (clockRegion.size < MIN_CLOCK_SIZE)
+                    continue;
+
+                // Salva o relógio encontrado, caso seja o primeiro ou seja maior
+                if (clock == null || clockRegion.size > clock.size)
+                    clock = clockRegion;
+            }
+        }
+
+        // Adiciona informações de debug sobre o relógio encontrado
+        debug.append("Centro geométrico (x,y) = (");
+        debug.append((clock.minX + clock.maxX) / 2);
+        debug.append(",");
+        debug.append((clock.minY + clock.maxY) / 2);
+        debug.appendLine(")");
+
+        return clock;
+    }
+
+    /**
+     * Realiza o preenchimento do relógio (flood fill) na imagem
+     * 
+     * @param image   Imagem a ser processada
+     * @param visited Matriz para marcar os pixels já visitados
+     * @param startX  Coordenada X do pixel inicial
+     * @param startY  Coordenada Y do pixel inicial
+     * @return Objeto contendo os dados da região do relógio
+     */
+    private ImageRegion floodFillClock(BufferedImage image, boolean[][] visited, int startX, int startY) {
+        return floodFillColor(image, visited, startX, startY, ColorType.BLACK);
+    }
+
+    /**
+     * Localiza regiões do centro da imagem candidatas a serem ponteiros do relógio
+     * 
+     * @param image       Imagem a ser processada
+     * @param clockRegion Região do relógio
+     * @param debug       DebugBuilder para armazenar informações de debug
+     * @return Lista de objetos candidatos a serem os ponteiros do relógio
+     */
+    private List<ClockPoint> findCandidatesClockHands(BufferedImage image, ImageRegion clockRegion,
+            DebugBuilder debug) {
+
+        // Localiza o centro real dos ponteiros
+        Point centerClock = findCenterClockHands(image, clockRegion, debug);
+        if (centerClock == null)
+            return null;
+
+        // Lista de objetos candidatos a serem os ponteiros do relógio
+        List<ClockPoint> candidatesHands = findCandidatesHands(image, clockRegion, centerClock, debug);
+
+        return candidatesHands;
+    }
+
+    /**
+     * Localiza o centro real dos ponteiros
+     *
+     * @param image       Imagem a ser processada
+     * @param clockRegion Região do relógio
+     * @param debug       DebugBuilder para armazenar informações de debug
+     * @return Ponto central dos ponteiros
+     */
+    private Point findCenterClockHands(BufferedImage image, ImageRegion clockRegion, DebugBuilder debug) {
+        // Calcula o centro geométrico da região do relógio
+        int centerX = (clockRegion.minX + clockRegion.maxX) / 2;
+        int centerY = (clockRegion.minY + clockRegion.maxY) / 2;
+
+        // Inicializa o melhor ponto encontrado como o centro geométrico
+        Point bestPoint = new Point(centerX, centerY);
+
+        // Melhor pontuação encontrada até o momento
+        double bestScore = -1;
+
+        // Percorre uma janela quadrada ao redor do centro geométrico
+        for (int y = centerY - HAND_CENTER_RADIUS; y <= centerY + HAND_CENTER_RADIUS; y++) {
+            for (int x = centerX - HAND_CENTER_RADIUS; x <= centerX + HAND_CENTER_RADIUS; x++) {
+                // Se o pixel não for preto, ignora o pixel
+                if (!isBlackPixel(image, x, y))
+                    continue;
+
+                // Calcula o grau de conectividade direcional do pixel
+                int directions = directionalScore(image, x, y);
+
+                // Calcula a distância do ponto ao centro geométrico
+                double distanceToCenter = Math.sqrt(Math.pow(x - centerX, 2) + Math.pow(y - centerY, 2));
+
+                // Combina conectividade com penalização por distância
+                double score = directions * 100 - distanceToCenter;
+
+                // Atualiza o melhor ponto encontrado
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestPoint = new Point(x, y);
+                }
+            }
+        }
+
+        // Adiciona informações de debug sobre os ponteiros encontrados
+        debug.append("Centro refinado (x,y) = (");
+        debug.append(bestPoint.x);
+        debug.append(",");
+        debug.append(bestPoint.y);
+        debug.appendLine(")");
+        debug.appendLine("Raio ≈ " + (clockRegion.maxX - clockRegion.minX) / 2);
+        debug.appendLine("clock.minX: " + clockRegion.minX);
+        debug.appendLine("clock.maxX: " + clockRegion.maxX);
+        debug.appendLine("clock.minY: " + clockRegion.minY);
+        debug.appendLine("clock.maxY: " + clockRegion.maxY);
+        debug.appendLine("clock.size: " + clockRegion.size);
+        debug.separator();
+
+        return bestPoint;
+    }
+
+    /**
+     * Calcula um "score direcional" para um pixel preto, verificando se ele possui
+     * continuidade em diferentes direções (horizontal e vertical)
+     *
+     * @param image Imagem a ser processada
+     * @param x     Coordenada X do pixel
+     * @param y     Coordenada Y do pixel
+     * @return Valor de 0 a 4 indicando conectividade direcional
+     */
+    private int directionalScore(BufferedImage image, int x, int y) {
+        int score = 0;
+
+        // Verifica a continuidade para a direita
+        if (hasBlack(image, x, y, 1, 0))
+            score++;
+
+        // Verifica a continuidade para a esquerda
+        if (hasBlack(image, x, y, -1, 0))
+            score++;
+
+        // Verifica a continuidade para baixo
+        if (hasBlack(image, x, y, 0, 1))
+            score++;
+
+        // Verifica a continuidade para cima
+        if (hasBlack(image, x, y, 0, -1))
+            score++;
+
+        return score;
+    }
+
+    /**
+     * Verifica se existe continuidade de pixels pretos a partir de um ponto em uma
+     * determinada direção
+     *
+     * @param image Imagem a ser processada
+     * @param x     Coordenada X do pixel
+     * @param y     Coordenada Y do pixel
+     * @param dx    Direção no eixo X
+     * @param dy    Direção no eixo Y
+     * @return True se houver um pixel preto na direção analisada, false caso
+     *         contrário
+     */
+    private boolean hasBlack(BufferedImage image, int x, int y, int dx, int dy) {
+        // Dimensões da imagem a ser processada
+        int width = image.getWidth();
+        int height = image.getHeight();
+
+        // Percorre um determinado número de pixels na direção informada
+        for (int i = 1; i <= CONTINUITY_SEARCH_DISTANCE; i++) {
+            int xx = x + dx * i;
+            int yy = y + dy * i;
+
+            // Interrompe se sair dos limites horizontais da imagem
+            if (xx < 0 || xx >= width)
+                break;
+
+            // Interrompe se sair dos limites verticais da imagem
+            if (yy < 0 || yy >= height)
+                break;
+
+            // Se o pixel for preto, confirma continuidade
+            if (isBlackPixel(image, xx, yy))
+                return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Localiza pixels candidatos a pertencerem aos ponteiros do relógio
+     *
+     * @param image       Imagem a ser processada
+     * @param clockRegion Região do relógio
+     * @param center      Centro dos ponteiros
+     * @param debug       DebugBuilder para armazenar informações de debug
+     * @return Lista de pontos candidatos contendo distância e ângulo.
+     */
+    private List<ClockPoint> findCandidatesHands(BufferedImage image, ImageRegion clockRegion, Point center,
+            DebugBuilder debug) {
+        // Lista que armazenará os candidatos encontrados
+        List<ClockPoint> points = new ArrayList<>();
+
+        // Calcula aproximadamente o raio do relógio
+        int radiusClock = (clockRegion.maxX - clockRegion.minX) / 2;
+
+        // Percorre toda a região delimitada do relógio
+        for (int y = clockRegion.minY; y <= clockRegion.maxY; y++) {
+            for (int x = clockRegion.minX; x <= clockRegion.maxX; x++) {
+                // Se o pixel não for preto, ignora o pixel
+                if (!isBlackPixel(image, x, y))
+                    continue;
+
+                // Calcula a diferença horizontal em relação ao centro
+                double dx = x - center.x;
+
+                // Calcula a diferença vertical em relação ao centro
+                double dy = center.y - y;
+
+                // Calcula a distância euclidiana ao centro
+                double distance = Math.sqrt(dx * dx + dy * dy);
+
+                // Ignora pixels muito próximos do centro
+                // Obs.: Evita ruídos na região de fixação dos ponteiros
+                if (distance < HAND_CENTER_RADIUS)
+                    continue;
+
+                // Ignora pixels próximos da borda do relógio
+                // Obs.: Evita números e marcações das horas
+                if (distance > radiusClock * 0.55)
+                    continue;
+
+                // Calcula o ângulo polar do ponto em relação ao centro
+                double angle = Math.toDegrees(Math.atan2(dy, dx));
+
+                // Ajusta ângulos negativos para o intervalo [0, 360]
+                angle = normalizeAngle(angle);
+
+                // Armazena o candidato encontrado
+                points.add(new ClockPoint(distance, angle));
+            }
+        }
+
+        // Adiciona informações de debug sobre a lista de objetos candidatos
+        debug.appendLine("Pixels candidatos: " + points.size());
+        debug.separator();
+
+        return points;
+    }
+
+    /**
+     * Localiza os principais ângulos candidatos a ponteiros do relógio
+     * 
+     * @param candidates Lista de pontos candidatos contendo distância e ângulo
+     * @param debug      DebugBuilder para armazenar informações de debug
+     * @return Lista contendo os principais ângulos detectados
+     */
+    private List<HandAngle> findMainAngles(List<ClockPoint> candidates, DebugBuilder debug) {
+        // Ordena os candidatos pela distância ao centro (maior primeiro)
+        candidates.sort((a, b) -> Double.compare(b.distance, a.distance));
+
+        // Limita apenas os 25% candidatos mais distantes
+        int limit = Math.max(1, candidates.size() / 4);
+
+        // Extrai a sublista dos candidatos mais relevantes
+        List<ClockPoint> farPoints = candidates.subList(0, limit);
+
+        // Mapa contendo:
+        // Chave = ângulo
+        // Valor = maior distância encontrada para aquele ângulo
+        Map<Integer, Double> angleMaxDistance = new HashMap<>();
+
+        // Percorre os candidatos selecionados
+        for (ClockPoint point : farPoints) {
+            // Arredonda o ângulo para facilitar o agrupamento
+            int angle = (int) Math.round(point.angle);
+
+            // Obtém a maior distância já registrada para o ângulo
+            double current = angleMaxDistance.getOrDefault(angle, 0.0);
+
+            // Mantém apenas o ponto mais distante daquele ângulo
+            if (point.distance > current)
+                angleMaxDistance.put(angle, point.distance);
+        }
+
+        // Adiciona ao debug os ângulos encontrados
+        debug.appendLine("Ângulos:");
+        for (Map.Entry<Integer, Double> entry : angleMaxDistance.entrySet()) {
+            if (entry.getValue() > 20) {
+                debug.append("Ângulo ");
+                debug.append(entry.getKey());
+                debug.append(" -> ");
+                debug.appendLine(String.format("%.2f", entry.getValue()));
+            }
+        }
+        debug.separator();
+
+        return selectMainAngles(angleMaxDistance, debug);
+    }
+
+    /**
+     * Seleciona os principais ângulos candidatos a ponteiros do relógio
+     * 
+     * @param angleDistances Mapa contendo os ângulos detectados e suas respectivas
+     *                       distâncias máximas ao centro do relógio
+     * @param debug          DebugBuilder para armazenar informações de debug
+     * @return Lista contendo os dois principais ângulos detectados
+     */
+    private List<HandAngle> selectMainAngles(Map<Integer, Double> angleDistances, DebugBuilder debug) {
+        // Lista que armazenará os candidatos convertidos para objetos HandAngle
+        List<HandAngle> result = new ArrayList<>();
+
+        // Converte o mapa de ângulos em uma lista de candidatos
+        for (Map.Entry<Integer, Double> entry : angleDistances.entrySet()) {
+            result.add(new HandAngle(entry.getKey(), entry.getValue()));
+        }
+
+        // Ordena os candidatos pela maior distância ao centro
+        result.sort((a, b) -> Double.compare(b.maxDistance, a.maxDistance));
+
+        // Lista contendo os ângulos efetivamente selecionados
+        List<HandAngle> selectedAngles = new ArrayList<>();
+
+        // Percorre os candidatos ordenados
+        for (HandAngle candidate : result) {
+            // Indica se já existe um ângulo semelhante selecionado
+            boolean nearExisting = false;
+            // Compara com os ângulos já escolhidos
+            for (HandAngle existing : selectedAngles) {
+                // Considera duplicado caso a diferença angular seja inferior a 10 graus
+                if (angleDifference(existing.angle, candidate.angle) < 10) {
+                    nearExisting = true;
+                    break;
+                }
+            }
+
+            // Adiciona apenas candidatos suficientemente diferentes
+            if (!nearExisting)
+                selectedAngles.add(candidate);
+
+            // Interrompe a busca após encontrar dois ângulos principais
+            if (selectedAngles.size() == 2)
+                break;
+        }
+
+        // Adiciona ao debug a quantidade de ângulos selecionados
+        debug.appendLine("Ângulos principais = " + selectedAngles.size());
+
+        return selectedAngles;
+    }
+
+    /**
+     * Seleciona o ponteiro dos minutos a partir dos ângulos detectados
+     * 
+     * @param angles Lista contendo os candidatos de ponteiros detectados
+     * @param debug  DebugBuilder para armazenar informações de debug
+     * @return Objeto HandAngle correspondente ao ponteiro dos minutos
+     */
+    private HandAngle selectMinuteHand(List<HandAngle> angles, DebugBuilder debug) {
+        // O ponteiro dos minutos é considerado o de maior extensão (maxDistance)
+        HandAngle minuteHand = angles.get(0).maxDistance > angles.get(1).maxDistance
+                ? angles.get(0)
+                : angles.get(1);
+
+        // Adiciona ao debug as informações do ponteiro selecionado
+        debug.appendLine("Ponteiro dos minutos:");
+        debug.appendLine("Ângulo = " + minuteHand.angle);
+        debug.appendLine("Distância = " + (int) minuteHand.maxDistance);
+        debug.separator();
+
+        return minuteHand;
+    }
+
+    /**
+     * Seleciona o ponteiro das horas a partir dos ângulos detectados
+     * 
+     * @param angles Lista contendo os candidatos de ponteiros detectados
+     * @param debug  DebugBuilder para armazenar informações de debug
+     * @return Objeto HandAngle correspondente ao ponteiro das horas
+     */
+    private HandAngle selectHourHand(List<HandAngle> angles, DebugBuilder debug) {
+        // O ponteiro das horas é considerado o de menor extensão (maxDistance)
+        HandAngle hourHand = angles.get(0).maxDistance > angles.get(1).maxDistance
+                ? angles.get(1)
+                : angles.get(0);
+
+        // Adiciona ao debug as informações do ponteiro selecionado
+        debug.appendLine("Ponteiro das horas:");
+        debug.appendLine("Ângulo = " + hourHand.angle);
+        debug.appendLine("Distância = " + (int) hourHand.maxDistance);
+        debug.separator();
+
+        return hourHand;
+    }
+
+    /**
+     * Converte o ângulo do ponteiro dos minutos para o minuto mais provável
+     *
+     * @param angle Ângulo detectado para o ponteiro dos minutos
+     * @return Minuto correspondente ao ângulo informado
+     */
+    private int angleToMinutes(int angle) {
+        // Melhor minuto encontrado
+        int bestMinutes = 0;
+
+        // Menor diferença angular encontrada
+        int bestDiff = Integer.MAX_VALUE;
+
+        // Percorre todas as posições válidas de minuto
+        for (int minute = 0; minute < 60; minute += 5) {
+            // Calcula o ângulo correspondente ao minuto atual
+            int minuteAngle = 90 - (minute * 6);
+
+            // Ajusta ângulos negativos para o intervalo [0, 360]
+            minuteAngle = normalizeAngle(minuteAngle);
+
+            // Calcula a diferença angular para o ângulo informado
+            int diff = Math.abs(minuteAngle - angle);
+
+            // Considera a menor distância angular possível
+            if (diff > 180)
+                diff = 360 - diff;
+
+            // Atualiza o melhor minuto encontrado
+            if (diff < bestDiff) {
+                bestDiff = diff;
+                bestMinutes = minute;
+            }
+        }
+
+        return bestMinutes;
+    }
+
+    /**
+     * Converte o ângulo do ponteiro das horas para a hora mais provável
+     *
+     * @param angle   Ângulo detectado para o ponteiro das horas
+     * @param minutes Minutos previamente identificados
+     * @return Hora correspondente ao ângulo informado
+     */
+    private int angleToHour(int angle, int minutes) {
+        // Melhor hora encontrada
+        int bestHour = 12;
+
+        // Menor diferença angular encontrada
+        int bestDiff = Integer.MAX_VALUE;
+
+        // Percorre todas as posições válidas de hora
+        for (int hour = 1; hour <= 12; hour++) {
+            // Calcula o ângulo correspondente a hora atual
+            int hourAngle = 90 - (hour % 12) * 30;
+
+            // Ajusta ângulos negativos para o intervalo [0, 360]
+            hourAngle = normalizeAngle(hourAngle);
+
+            // Calcula a diferença angular para o ângulo informado
+            int diff = Math.abs(hourAngle - angle);
+
+            // Considera a menor distância angular possível
+            if (diff > 180)
+                diff = 360 - diff;
+
+            // Atualiza a melhor hora encontrada
+            if (diff < bestDiff) {
+                bestDiff = diff;
+                bestHour = hour;
+            }
+        }
+
+        return resolveHour(angle, bestHour, minutes);
+    }
+
+    /**
+     * Ajusta a hora detectada considerando a posição dos minutos
+     *
+     * @param hourHandAngle Ângulo detectado para o ponteiro das horas
+     * @param hour          Hora inicialmente detectada
+     * @param minutes       Minutos identificados
+     * @return Hora ajustada
+     */
+    private int resolveHour(int hourHandAngle, int hour, int minutes) {
+        // Antes da metade da hora, mantém a hora encontrada
+        if (minutes < 30)
+            return hour;
+
+        // Determina a próxima hora
+        int nextHour = hour == 12 ? 1 : hour + 1;
+
+        // Calcula a diferença angular para a hora atual
+        int diffCurrentHour = angleDifference(hourHandAngle, hourToAngle(hour));
+
+        // Calcula a diferença angular para a próxima hora
+        int diffNextHour = angleDifference(hourHandAngle, hourToAngle(nextHour));
+
+        return diffNextHour < diffCurrentHour ? nextHour : hour;
+    }
+
+    /**
+     * Calcula a menor diferença angular entre dois ângulos.
+     *
+     * @param angleA Primeiro ângulo
+     * @param angleB Segundo ângulo
+     * @return Menor diferença angular entre os ângulos.
+     */
+    private int angleDifference(int angleA, int angleB) {
+        // Calcula a diferença absoluta entre os ângulos
+        int diff = Math.abs(angleA - angleB);
+
+        return Math.min(diff, 360 - diff);
+    }
+
+    /**
+     * Converte uma hora para o ângulo correspondente em um relógio analógico
+     *
+     * @param hour Hora a ser convertida
+     * @return Ângulo correspondente à hora informada
+     */
+    private int hourToAngle(int hour) {
+        // Calcula o ângulo correspondente à hora
+        int angle = 90 - (hour % 12) * 30;
+
+        // Ajusta ângulos negativos para o intervalo [0, 360]
+        angle = normalizeAngle(angle);
+
+        return angle;
+    }
+
+    /**
+     * Ajusta ângulos negativos para o intervalo [0, 360]
+     * 
+     * @param angle Ângulo a ser ajustado
+     * @return Ângulo ajustado
+     */
+    private double normalizeAngle(double angle) {
+        return angle < 0 ? angle += 360 : angle;
+    }
+
+    /**
+     * Ajusta ângulos negativos para o intervalo [0, 360]
+     * 
+     * @param angle Ângulo a ser ajustado
+     * @return Ângulo ajustado
+     */
+    private int normalizeAngle(int angle) {
+        return angle < 0 ? angle += 360 : angle;
     }
 
     /***********************************************************************************************
@@ -119,7 +761,7 @@ public class ImageLabChallenge {
                     continue;
 
                 // Detecta a cor predominante no pixel
-                String color = detectColor(originalImage, x, y);
+                ColorType color = detectColor(originalImage, x, y);
 
                 // Se não for uma cor válida, ignora o pixel
                 if (color == null)
@@ -128,8 +770,8 @@ public class ImageLabChallenge {
                 // Extrai o objeto da imagem
                 ImageRegion objectRegion = floodFillObject(originalImage, visited, x, y, color);
 
-                // Ignora ruído pequeno (áreas com menos de 20 pixels)
-                if (objectRegion.size < 20)
+                // Ignora ruído pequeno
+                if (objectRegion.size < MIN_OBJECT_SIZE)
                     continue;
 
                 switch (color) {
@@ -145,14 +787,40 @@ public class ImageLabChallenge {
                     case YELLOW:
                         yellowCount++;
                         break;
+                    default:
+                        break;
                 }
             }
         }
 
-        return redCount + " vermelho(s), " +
-                blueCount + " azul(is), " +
-                greenCount + " verde(s), " +
-                yellowCount + " amarelo(s)";
+        StringBuilder result = new StringBuilder();
+
+        addColor(result, redCount, "vermelho(s)");
+        addColor(result, blueCount, "azul(is)");
+        addColor(result, greenCount, "verde(s)");
+        addColor(result, yellowCount, "amarelo(s)");
+
+        if (result.isEmpty())
+            return "Nenhuma cor válida foi detectada!";
+
+        return result.toString();
+    }
+
+    /**
+     * Adiciona a contagem de uma cor ao resultado
+     * 
+     * @param result    StringBuilder para armazenar o resultado
+     * @param count     Quantidade de objetos da cor
+     * @param colorName Nome da cor a ser adicionada ao resultado
+     */
+    private void addColor(StringBuilder result, int count, String colorName) {
+        if (count <= 0)
+            return;
+
+        if (result.length() > 0)
+            result.append(", ");
+
+        result.append(count).append(" ").append(colorName);
     }
 
     /***********************************************************************************************
@@ -201,15 +869,15 @@ public class ImageLabChallenge {
                 // Extrai a letra da imagem
                 ImageRegion letterRegion = floodFillLetter(originalImage, visited, x, y);
 
-                // Ignora ruído pequeno (áreas com menos de 20 pixels)
-                if (letterRegion.size < 20)
+                // Ignora ruído pequeno
+                if (letterRegion.size < MIN_CARACTERE_SIZE)
                     continue;
 
                 // Recorta a região da letra da imagem
-                BufferedImage cropped = cropRegion(originalImage, letterRegion);
+                BufferedImage croppedLetter = cropRegion(originalImage, letterRegion);
 
                 // Redimensiona a imagem contendo a letra
-                BufferedImage normalized = resizeImage(cropped, CHARACTER_SIZE, CHARACTER_SIZE);
+                BufferedImage normalized = resizeImage(croppedLetter, CHARACTER_SIZE, CHARACTER_SIZE);
 
                 // Reconhece a letra
                 char letter = recognizeLetter(normalized);
@@ -239,7 +907,7 @@ public class ImageLabChallenge {
      * @return Objeto contendo os dados da região da letra
      */
     private ImageRegion floodFillLetter(BufferedImage image, boolean[][] visited, int startX, int startY) {
-        return floodFillColor(image, visited, startX, startY, BLACK);
+        return floodFillColor(image, visited, startX, startY, ColorType.BLACK);
     }
 
     /**
@@ -263,8 +931,8 @@ public class ImageLabChallenge {
         int center = countBlackPixelsInRegion(image, width / 3, height / 3, (width / 3) * 2, (height / 3) * 2);
 
         // Calcula a projeção (quantidade de pixels) de cada linha e coluna da imagem
-        int[] horizontal = horizontalProjection(image);
-        int[] vertical = verticalProjection(image);
+        int[] horizontal = getHorizontalProjection(image);
+        int[] vertical = getVerticalProjection(image);
 
         // Scores por letra
         CharacterScore letA = new CharacterScore('A');
@@ -361,26 +1029,27 @@ public class ImageLabChallenge {
 
         // Se exibe informações de debug
         if (showDebug) {
-            StringBuilder debug = new StringBuilder();
-            debug.append(matrixToString(image));
-            debug.append("-----------------------------------\n");
-            debug.append("Score por letra:\n");
-            debug.append("A: ").append(letA.score).append("\n");
-            debug.append("B: ").append(letB.score).append("\n");
-            debug.append("C: ").append(letC.score).append("\n");
-            debug.append("M: ").append(letM.score).append("\n");
-            debug.append("X: ").append(letX.score).append("\n");
-            debug.append("Y: ").append(letY.score).append("\n");
-            debug.append("Z: ").append(letZ.score).append("\n");
-            debug.append("Best Score: ").append(best.character).append("-").append(best.score).append("\n");
-            debug.append("-----------------------------------\n");
-            debug.append("Dados extraídos:\n");
-            debug.append("Holes: ").append(holes).append("\n");
-            debug.append("Top: ").append(top).append("\n");
-            debug.append("Middle: ").append(middle).append("\n");
-            debug.append("Bottom: ").append(bottom).append("\n");
-            debug.append("Center: ").append(center).append("\n");
-            imageLabFunctions.showMessage(debug.toString());
+            DebugBuilder debug = new DebugBuilder(parent, showDebug);
+            debug.append(matrixBitToString(image));
+            debug.separator();
+            debug.appendLine("Score por letra:");
+            debug.appendLine("A: " + letA.score);
+            debug.appendLine("B: " + letB.score);
+            debug.appendLine("C: " + letC.score);
+            debug.appendLine("M: " + letM.score);
+            debug.appendLine("X: " + letX.score);
+            debug.appendLine("Y: " + letY.score);
+            debug.appendLine("Z: " + letZ.score);
+            debug.appendLine("Best Score: " + best.character + "-" + best.score);
+            debug.separator();
+            debug.appendLine("Dados extraídos:");
+            debug.appendLine("Holes: " + holes);
+            debug.appendLine("Top: " + top);
+            debug.appendLine("Middle: " + middle);
+            debug.appendLine("Bottom: " + bottom);
+            debug.appendLine("Center: " + center);
+            debug.separator();
+            debug.show();
         }
 
         // Se o melhor score for muito baixo, considera como letra não reconhecida
@@ -445,21 +1114,21 @@ public class ImageLabChallenge {
                     }
                 }
 
-                // Ignora ruído pequeno (áreas com menos de 100 pixels)
-                if (signRegion.size < 100)
+                // Ignora ruído pequeno
+                if (signRegion.size < MIN_SIGN_SIZE)
                     continue;
 
                 // Recorta a região placa da imagem
-                BufferedImage cropped = cropRegion(originalImage, signRegion);
+                BufferedImage croppedSign = cropRegion(originalImage, signRegion);
 
                 // Redimensiona a imagem contendo a região da placa
-                BufferedImage normalized = resizeImage(cropped, SIGN_SIZE, SIGN_SIZE);
+                BufferedImage normalized = resizeImage(croppedSign, SIGN_SIZE, SIGN_SIZE);
 
                 // Reconhece a placa
                 String sign = recognizeSign(normalized);
 
                 // Adiciona ao resultado
-                if (!sign.equals(null)) {
+                if (sign != null) {
                     if (detectedSigns.length() > 0)
                         detectedSigns.append(", ");
                     detectedSigns.append(sign);
@@ -480,7 +1149,7 @@ public class ImageLabChallenge {
      * @return Objeto contendo os dados da região da placa
      */
     private ImageRegion floodFillSign(BufferedImage image, boolean[][] visited, int startX, int startY) {
-        return floodFillColor(image, visited, startX, startY, RED);
+        return floodFillColor(image, visited, startX, startY, ColorType.RED);
     }
 
     /**
@@ -497,13 +1166,15 @@ public class ImageLabChallenge {
 
         // Se exibe informações de debug
         if (showDebug) {
-            StringBuilder debug = new StringBuilder();
-            debug.append(signMatrixToString(image));
+            DebugBuilder debug = new DebugBuilder(parent, showDebug);
+            debug.append(matrixColorToString(image));
+            debug.separator();
             debug.append("Dados extraídos:\n");
-            debug.append("Octagon: ").append(octagon).append("\n");
-            debug.append("Diagonal: ").append(diagonal).append("\n");
-            debug.append("VerticalBlackLine: ").append(verticalBlackLine).append("\n");
-            imageLabFunctions.showMessage(debug.toString());
+            debug.appendLine("Octagon: " + octagon);
+            debug.appendLine("Diagonal: " + diagonal);
+            debug.appendLine("VerticalBlackLine: " + verticalBlackLine);
+            debug.separator();
+            debug.show();
         }
 
         // Placa de "Pare"
@@ -533,17 +1204,21 @@ public class ImageLabChallenge {
      * @return True se a forma se parece com um octógono, false caso contrário
      */
     private boolean isOctagon(BufferedImage image) {
+        // Dimensões da imagem da placa
+        int width = image.getWidth();
+        int height = image.getHeight();
+
         // Linhas localizadas próximas ao topo e à base da placa
-        int yTop = image.getHeight() / 6;
-        int yBottom = image.getHeight() * 5 / 6;
+        int yTop = height / 6;
+        int yBottom = height * 5 / 6;
 
         // Maior sequência contínua de pixels vermelhos na região superior e inferior
         int topRun = longestHorizontalRedRun(image, yTop);
         int bottomRun = longestHorizontalRedRun(image, yBottom);
 
         // Converte os comprimentos para porcentagem da largura total da imagem
-        double topRatio = (double) topRun / image.getWidth();
-        double bottomRatio = (double) bottomRun / image.getWidth();
+        double topRatio = (double) topRun / width;
+        double bottomRatio = (double) bottomRun / width;
 
         // Considera que é um octógono se o topo e a base da placa ocupar em mais de 55%
         // das linhas próximas ao topo e à base da imagem
@@ -559,6 +1234,9 @@ public class ImageLabChallenge {
      * @return Quantidade máxima de pixels vermelhos consecutivos
      */
     private int longestHorizontalRedRun(BufferedImage image, int y) {
+        // Dimensões da imagem da placa
+        int width = image.getWidth();
+
         // Maior sequência encontrada
         int longest = 0;
 
@@ -566,7 +1244,7 @@ public class ImageLabChallenge {
         int current = 0;
 
         // Percorre todos os pixels da linha horizontal
-        for (int x = 0; x < image.getWidth(); x++) {
+        for (int x = 0; x < width; x++) {
             // Se o pixel for vermelho
             if (isRedPixel(image, x, y)) {
                 // Continua a sequência atual
@@ -591,13 +1269,17 @@ public class ImageLabChallenge {
      * @return True se há uma diagonal vermelha na placa, false caso contrário
      */
     private boolean hasDiagonalStripe(BufferedImage image) {
+        // Dimensões da imagem da placa
+        int width = image.getWidth();
+        int height = image.getHeight();
+
         // Define a região central da imagem no eixo X (25% a 75%)
-        int centerStartX = image.getWidth() / 4;
-        int centerEndX = image.getWidth() / 4 * 3;
+        int centerStartX = width / 4;
+        int centerEndX = width / 4 * 3;
 
         // Define a região central da imagem no eixo Y (25% a 75%)
-        int centerStartY = image.getHeight() / 4;
-        int centerEndY = image.getHeight() / 4 * 3;
+        int centerStartY = height / 4;
+        int centerEndY = height / 4 * 3;
 
         // Contador da sequência atual de linhas contendo vermelho
         int consecutiveRed = 0;
@@ -608,7 +1290,7 @@ public class ImageLabChallenge {
         // Percorre apenas as linhas centrais da imagem
         for (int y = centerStartY; y < centerEndY; y++) {
             // Calcula a posição X correspondente à diagonal principal
-            int x = (int) ((double) y / image.getHeight() * image.getWidth());
+            int x = (int) ((double) y / height * width);
 
             // Ignora pontos da diagonal que estejam fora da região central
             if (x < centerStartX || x > centerEndX)
@@ -623,7 +1305,7 @@ public class ImageLabChallenge {
                 int px = x + offset;
 
                 // Evita acessar posições fora dos limites da imagem
-                if (px < 0 || px >= image.getWidth())
+                if (px < 0 || px >= width)
                     continue;
 
                 // Se o pixel for vermelho
@@ -649,7 +1331,7 @@ public class ImageLabChallenge {
 
         // Considera que existe uma faixa diagonal se a maior sequência vermelha ocupar
         // mais de 20% da altura da imagem
-        return maxConsecutiveRed > image.getHeight() * 0.20;
+        return maxConsecutiveRed > height * 0.20;
     }
 
     /**
@@ -659,12 +1341,16 @@ public class ImageLabChallenge {
      * @return True se há uma linha vertical preta na placa, false caso contrário
      */
     private boolean hasVerticalBlackLine(BufferedImage image) {
-        // Maior quantidade de pixels pretos encontrada em uma coluna
-        int maxBlackInColumn = 0;
+        // Dimensões da imagem da placa
+        int width = image.getWidth();
+        int height = image.getHeight();
 
         // Define a região central da imagem no eixo X (33% a 66%)
-        int centerStartX = image.getWidth() / 3;
-        int centerEndX = image.getWidth() * 2 / 3;
+        int centerStartX = width / 3;
+        int centerEndX = width * 2 / 3;
+
+        // Maior quantidade de pixels pretos encontrada em uma coluna
+        int maxBlackInColumn = 0;
 
         // Percorre apenas as colunas centrais da imagem
         for (int x = centerStartX; x < centerEndX; x++) {
@@ -672,7 +1358,7 @@ public class ImageLabChallenge {
             int black = 0;
 
             // Percorre todos os pixels da coluna
-            for (int y = 0; y < image.getHeight(); y++) {
+            for (int y = 0; y < height; y++) {
                 // Se o pixel for preto
                 if (isBlackPixel(image, x, y))
                     black++;
@@ -685,37 +1371,7 @@ public class ImageLabChallenge {
 
         // Considera que existe uma linha vertical se alguma coluna possuir mais de 40%
         // da altura da imagem composta por pixels pretos
-        return maxBlackInColumn > image.getHeight() * 0.40;
-    }
-
-    /**
-     * Gera a matriz de pixels da imagem em texto
-     *
-     * @param image Imagem a ser impressa
-     * @return Texto contendo a matriz
-     */
-    private String signMatrixToString(BufferedImage image) {
-        StringBuilder matrix = new StringBuilder();
-
-        // Percorre os pixels da imagem
-        for (int y = 0; y < image.getHeight(); y++) {
-            for (int x = 0; x < image.getWidth(); x++) {
-                if (isRedPixel(image, x, y))
-                    matrix.append("R");
-                else if (isWhitePixel(image, x, y))
-                    matrix.append("W");
-                else if (isBlackPixel(image, x, y))
-                    matrix.append("B");
-                else
-                    matrix.append("?");
-            }
-            matrix.append("\n");
-        }
-
-        // Exibe a matriz no console
-        System.out.println(matrix.toString());
-
-        return matrix.toString();
+        return maxBlackInColumn > height * 0.40;
     }
 
     /**
@@ -726,13 +1382,17 @@ public class ImageLabChallenge {
      *         contrário
      */
     private boolean isPareSign(BufferedImage image) {
+        // Dimensões da imagem da placa
+        int width = image.getWidth();
+        int height = image.getHeight();
+
         // Quantidade de pixels encontrados
         int red = 0;
         int total = 0;
 
         // Percorre toda a imagem
-        for (int y = 0; y < image.getHeight(); y++) {
-            for (int x = 0; x < image.getWidth(); x++) {
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
 
                 total++;
 
@@ -758,13 +1418,17 @@ public class ImageLabChallenge {
      *         caso contrário
      */
     private boolean isSpeedSign(BufferedImage image) {
+        // Dimensões da imagem da placa
+        int width = image.getWidth();
+        int height = image.getHeight();
+
         // Define a região central da imagem no eixo X (25% a 75%)
-        int centerStartX = image.getWidth() / 4;
-        int centerEndX = image.getWidth() / 4 * 3;
+        int centerStartX = width / 4;
+        int centerEndX = width / 4 * 3;
 
         // Define a região central da imagem no eixo Y (25% a 75%)
-        int centerStartY = image.getHeight() / 4;
-        int centerEndY = image.getHeight() / 4 * 3;
+        int centerStartY = height / 4;
+        int centerEndY = height / 4 * 3;
 
         // Quantidade de pixels encontrados
         int white = 0;
@@ -817,8 +1481,8 @@ public class ImageLabChallenge {
      * @return Mensagem resultante do desafio
      */
     protected String challenge5(BufferedImage originalImage) {
-        // Cria um StringBuilder para armazenar informações de debug
-        StringBuilder debug = new StringBuilder();
+        // Cria um DebugBuilder para armazenar informações de debug
+        DebugBuilder debug = new DebugBuilder(parent, showDebug);
 
         // Extrai a região de todos os números da imagem
         List<ImageRegion> numbers = findNumbers(originalImage);
@@ -843,10 +1507,8 @@ public class ImageLabChallenge {
         int maxValue = findClosestAxisValue(tallestBar.minY, axisValues);
         int minValue = findClosestAxisValue(shortestBar.minY, axisValues);
 
-        // Se exibe informações de debug
-        if (showDebug) {
-            imageLabFunctions.showMessage(debug.toString());
-        }
+        // Exibe informações de debug
+        debug.show();
 
         return "Maior = " + maxValue + " | Menor = " + minValue;
     }
@@ -855,37 +1517,34 @@ public class ImageLabChallenge {
      * Extrai os valores dos eixos da imagem
      * 
      * @param image Imagem a ser processada
-     * @param debug StringBuilder para armazenar informações de debug
+     * @param debug DebugBuilder para armazenar informações de debug
      * @return Lista de objetos contendo os valores dos eixos e suas posições Y na
      *         imagem
      */
-    private List<AxisValue> extractAxisValues(BufferedImage image, StringBuilder debug) {
+    private List<AxisValue> extractAxisValues(BufferedImage image, DebugBuilder debug) {
         // Extrai a região de todos os números da imagem
         List<ImageRegion> numbers = findNumbers(image);
 
         // Adiciona ao debug as regiões encontradas
-        debug.append("Regiões encontradas: " + numbers.size());
-        debug.append("\n");
+        debug.appendLine("Regiões encontradas: " + numbers.size());
         for (ImageRegion number : numbers) {
-            debug.append("X=" + number.minX +
+            debug.appendLine("X=" + number.minX +
                     " Y=" + number.minY +
                     " W=" + (number.maxX - number.minX + 1) +
                     " H=" + (number.maxY - number.minY + 1));
-            debug.append("\n");
         }
+        debug.separator();
 
         // Agrupa os números por linha da imagem
         // Ex.: Se houver números em várias linhas, cada linha será uma lista
         List<List<ImageRegion>> rows = groupByRow(numbers);
 
         // Adiciona ao debug as linhas encontradas
-        debug.append("-------------------------------------\n");
-        debug.append("Linhas: " + rows.size());
-        debug.append("\n");
+        debug.appendLine("Linhas: " + rows.size());
         for (List<ImageRegion> row : rows) {
-            debug.append("Linha com " + row.size() + " dígitos");
-            debug.append("\n");
+            debug.appendLine("Linha com " + row.size() + " dígitos");
         }
+        debug.separator();
 
         // Lista de valores numéricos extraídos de cada linha da imagem
         List<AxisValue> axisValues = new ArrayList<>();
@@ -905,10 +1564,10 @@ public class ImageLabChallenge {
             // completo
             for (ImageRegion region : row) {
                 // Recorta a região do número da imagem
-                BufferedImage digit = cropRegion(image, region);
+                BufferedImage cropDigit = cropRegion(image, region);
 
                 // Redimensiona a imagem contendo a região do número
-                BufferedImage normalized = resizeImage(digit, CHARACTER_SIZE, CHARACTER_SIZE);
+                BufferedImage normalized = resizeImage(cropDigit, CHARACTER_SIZE, CHARACTER_SIZE);
 
                 // Reconhece o número
                 char recognized = recognizeNumber(normalized);
@@ -927,14 +1586,10 @@ public class ImageLabChallenge {
         }
 
         // Adiciona ao debug os valores extraídos
-        debug.append("-------------------------------------\n");
         for (AxisValue axis : axisValues) {
-            debug.append("Valor ")
-                    .append(axis.value)
-                    .append(" -> Y=")
-                    .append(axis.y)
-                    .append("\n");
+            debug.appendLine("Valor " + axis.value + " -> Y=" + axis.y);
         }
+        debug.separator();
 
         return axisValues;
     }
@@ -946,17 +1601,21 @@ public class ImageLabChallenge {
      * @return Lista de objeto contendo os dados dos números
      */
     private List<ImageRegion> findNumbers(BufferedImage image) {
+        // Dimensões da imagem a ser processada
+        int width = image.getWidth();
+        int height = image.getHeight();
+
         // Largura do eixo
-        int axisWidth = image.getWidth() / 5;
+        int axisWidth = width / 5;
 
         // Matriz para marcar os pixels já visitados
-        boolean[][] visited = new boolean[axisWidth][image.getHeight()];
+        boolean[][] visited = new boolean[axisWidth][height];
 
         // Lista de objeto contendo os dados dos números
         List<ImageRegion> numbers = new ArrayList<>();
 
         // Percorre os pixels da imagem
-        for (int y = 0; y < image.getHeight(); y++) {
+        for (int y = 0; y < height; y++) {
             for (int x = 0; x < axisWidth; x++) {
                 // Se o pixel já foi visitado, ignora o pixel
                 if (visited[x][y])
@@ -969,8 +1628,8 @@ public class ImageLabChallenge {
                 // Extrai a região do número da imagem
                 ImageRegion regionNumber = floodFillNumber(image, visited, x, y);
 
-                // Ignora ruído pequeno (áreas com menos de 20 pixels)
-                if (regionNumber.size < 20)
+                // Ignora ruído pequeno
+                if (regionNumber.size < MIN_CARACTERE_SIZE)
                     continue;
 
                 // Adiciona o número localizado na lista de objeto contendo os dados dos números
@@ -994,7 +1653,7 @@ public class ImageLabChallenge {
      * @return Objeto contendo os dados da região do número
      */
     private ImageRegion floodFillNumber(BufferedImage image, boolean[][] visited, int startX, int startY) {
-        return floodFillColor(image, visited, startX, startY, BLACK);
+        return floodFillColor(image, visited, startX, startY, ColorType.BLACK);
     }
 
     /**
@@ -1062,8 +1721,8 @@ public class ImageLabChallenge {
         int center = countBlackPixelsInRegion(image, width / 3, height / 3, (width / 3) * 2, (height / 3) * 2);
 
         // Calcula a projeção (quantidade de pixels) de cada linha e coluna da imagem
-        int[] horizontal = horizontalProjection(image);
-        int[] vertical = verticalProjection(image);
+        int[] horizontal = getHorizontalProjection(image);
+        int[] vertical = getVerticalProjection(image);
 
         // Scores por número
         CharacterScore num0 = new CharacterScore('0');
@@ -1134,24 +1793,25 @@ public class ImageLabChallenge {
 
         // Se exibe informações de debug
         if (showDebug) {
-            StringBuilder debug = new StringBuilder();
-            debug.append(matrixToString(image));
-            debug.append("-----------------------------------\n");
-            debug.append("Score por número:\n");
-            debug.append("0: ").append(num0.score).append("\n");
-            debug.append("1: ").append(num1.score).append("\n");
-            debug.append("2: ").append(num2.score).append("\n");
-            debug.append("5: ").append(num5.score).append("\n");
-            debug.append("7: ").append(num7.score).append("\n");
-            debug.append("Best Score: ").append(best.character).append("-").append(best.score).append("\n");
-            debug.append("-----------------------------------\n");
-            debug.append("Dados extraídos:\n");
-            debug.append("Holes: ").append(holes).append("\n");
-            debug.append("Top: ").append(top).append("\n");
-            debug.append("Middle: ").append(middle).append("\n");
-            debug.append("Bottom: ").append(bottom).append("\n");
-            debug.append("Center: ").append(center).append("\n");
-            imageLabFunctions.showMessage(debug.toString());
+            DebugBuilder debug = new DebugBuilder(parent, showDebug);
+            debug.append(matrixBitToString(image));
+            debug.separator();
+            debug.appendLine("Score por número:");
+            debug.appendLine("0: " + num0.score);
+            debug.appendLine("1: " + num1.score);
+            debug.appendLine("2: " + num2.score);
+            debug.appendLine("5: " + num5.score);
+            debug.appendLine("7: " + num7.score);
+            debug.appendLine("Best Score: " + best.character + "-" + best.score);
+            debug.separator();
+            debug.appendLine("Dados extraídos:");
+            debug.appendLine("Holes: " + holes);
+            debug.appendLine("Top: " + top);
+            debug.appendLine("Middle: " + middle);
+            debug.appendLine("Bottom: " + bottom);
+            debug.appendLine("Center: " + center);
+            debug.separator();
+            debug.show();
         }
 
         // Se o melhor score for muito baixo, considera como número não reconhecido
@@ -1165,18 +1825,16 @@ public class ImageLabChallenge {
      * Realiza a busca das barras (flood fill) na imagem
      * 
      * @param image Imagem a ser processada
+     * @param debug DebugBuilder para armazenar informações de debug
      * @return Lista de objeto contendo os dados das barras
      */
-    private List<ImageRegion> findBars(BufferedImage image, StringBuilder debug) {
-        // Cria uma imagem com as características da imagem a ser processada
-        BufferedImage thresholdImage = imageLabFunctions.createImage(image);
-
-        // Aplica um threshold para deixar as barras pretas
-        thresholdImage = imageLabFunctions.threshold(image, 180);
-
+    private List<ImageRegion> findBars(BufferedImage image, DebugBuilder debug) {
         // Dimensões da imagem a ser processada
         int width = image.getWidth();
         int height = image.getHeight();
+
+        // Cria uma imagem com as características de outra imagem aplicando um threshold
+        BufferedImage thresholdImage = createThresholdImage(image, 180);
 
         // Matriz para marcar os pixels já visitados
         boolean[][] visited = new boolean[width][height];
@@ -1196,13 +1854,13 @@ public class ImageLabChallenge {
                     continue;
 
                 // Detecta a cor predominante no pixel
-                String color = detectColor(thresholdImage, x, y);
+                ColorType color = detectColor(thresholdImage, x, y);
 
                 // Extrai o objeto da imagem
                 ImageRegion objectRegion = floodFillObject(thresholdImage, visited, x, y, color);
 
-                // Ignora ruído pequeno (áreas com menos de 20 pixels)
-                if (objectRegion.size < 20)
+                // Ignora ruído pequeno
+                if (objectRegion.size < MIN_OBJECT_SIZE)
                     continue;
 
                 // Se a região não for suficientemente alta, ignora a região (não é uma barra)
@@ -1214,14 +1872,13 @@ public class ImageLabChallenge {
         }
 
         // Adiciona ao debug as barras encontradas
-        debug.append("-------------------------------------\n");
         for (ImageRegion bar : bars) {
-            debug.append("Barra: ")
-                    .append("top=").append(bar.minY)
-                    .append(" bottom=").append(bar.maxY)
-                    .append(" height=").append(bar.maxY - bar.minY)
-                    .append("\n");
+            debug.append("Barra:");
+            debug.append(" top=" + bar.minY);
+            debug.append(" bottom=" + bar.maxY);
+            debug.appendLine(" height=" + (bar.maxY - bar.minY));
         }
+        debug.separator();
 
         return bars;
     }
@@ -1294,22 +1951,26 @@ public class ImageLabChallenge {
         return best.value;
     }
 
-    /**
-     * Representa uma marcação identificada no eixo Y do gráfico
-     */
-    private static class AxisValue {
-        int value;
-        int y;
-
-        AxisValue(int value, int y) {
-            this.value = value;
-            this.y = y;
-        }
-    }
-
     /***********************************************************************************************
      * Funções gerais
      ***********************************************************************************************/
+    /**
+     * Cria uma imagem com as características de outra imagem aplicando um threshold
+     * 
+     * @param image     Imagem usada como referência para criar a nova imagem
+     * @param threshold Valor de threshold (0 a 255)
+     * @return Nova imagem com threshold aplicado
+     */
+    private BufferedImage createThresholdImage(BufferedImage image, int threshold) {
+        // Cria uma imagem com as características da imagem original
+        BufferedImage thresholdImage = imageLabFunctions.createImage(image);
+
+        // Aplica um threshold na imagem
+        thresholdImage = imageLabFunctions.threshold(image, threshold);
+
+        return thresholdImage;
+    }
+
     /**
      * Realiza o preenchimento do objeto (flood fill) da imagem
      * 
@@ -1321,7 +1982,7 @@ public class ImageLabChallenge {
      * @return Objeto contendo os dados da região do objeto
      */
     private ImageRegion floodFillObject(BufferedImage image, boolean[][] visited, int startX, int startY,
-            String color) {
+            ColorType color) {
         return floodFillColor(image, visited, startX, startY, color);
     }
 
@@ -1335,7 +1996,8 @@ public class ImageLabChallenge {
      * @param color   Cor esperada para a região
      * @return Objeto contendo os dados da região
      */
-    private ImageRegion floodFillColor(BufferedImage image, boolean[][] visited, int startX, int startY, String color) {
+    private ImageRegion floodFillColor(BufferedImage image, boolean[][] visited, int startX, int startY,
+            ColorType color) {
         // Fila do preenchimento
         Queue<Point> queue = new LinkedList<>();
 
@@ -1402,9 +2064,9 @@ public class ImageLabChallenge {
      * @return Número de buracos em um caractere
      */
     private int countHolesCharacter(BufferedImage image) {
-        // Dimensões da imagem
-        int height = image.getHeight();
+        // Dimensões da imagem do caractere
         int width = image.getWidth();
+        int height = image.getHeight();
 
         // Matriz para marcar os pixels já visitados
         boolean[][] visited = new boolean[width][height];
@@ -1445,7 +2107,7 @@ public class ImageLabChallenge {
      * @return Se o preenchimento tocou a borda
      */
     private boolean floodFillHole(BufferedImage image, boolean[][] visited, int startX, int startY) {
-        // Dimensões da imagem
+        // Dimensões da imagem a ser processada
         int width = image.getWidth();
         int height = image.getHeight();
 
@@ -1552,19 +2214,23 @@ public class ImageLabChallenge {
      * @param image Imagem contendo a região a ser analisada
      * @return Vetor contendo a quantidade de pixels pretos por linha
      */
-    private int[] horizontalProjection(BufferedImage image) {
-        int[] projection = new int[image.getHeight()];
+    private int[] getHorizontalProjection(BufferedImage image) {
+        // Dimensões da imagem a ser processada
+        int width = image.getWidth();
+        int height = image.getHeight();
 
-        for (int y = 0; y < image.getHeight(); y++) {
+        int[] horizontalProjection = new int[height];
+
+        for (int y = 0; y < height; y++) {
             int count = 0;
-            for (int x = 0; x < image.getWidth(); x++) {
+            for (int x = 0; x < width; x++) {
                 if (isBlackPixel(image, x, y))
                     count++;
             }
-            projection[y] = count;
+            horizontalProjection[y] = count;
         }
 
-        return projection;
+        return horizontalProjection;
     }
 
     /**
@@ -1573,47 +2239,23 @@ public class ImageLabChallenge {
      * @param image Imagem contendo a região a ser analisada
      * @return Vetor contendo a quantidade de pixels pretos por coluna
      */
-    private int[] verticalProjection(BufferedImage image) {
-        int[] projection = new int[image.getWidth()];
+    private int[] getVerticalProjection(BufferedImage image) {
+        // Dimensões da imagem a ser processada
+        int width = image.getWidth();
+        int height = image.getHeight();
 
-        for (int x = 0; x < image.getWidth(); x++) {
+        int[] verticalProjection = new int[width];
+
+        for (int x = 0; x < width; x++) {
             int count = 0;
-            for (int y = 0; y < image.getHeight(); y++) {
+            for (int y = 0; y < height; y++) {
                 if (isBlackPixel(image, x, y))
                     count++;
             }
-            projection[x] = count;
+            verticalProjection[x] = count;
         }
 
-        return projection;
-    }
-
-    /**
-     * Gera a matriz de pixels da imagem em texto
-     *
-     * @param image Imagem a ser impressa
-     * @return Texto contendo a matriz
-     */
-    private String matrixToString(BufferedImage image) {
-        StringBuilder matrix = new StringBuilder();
-
-        // Percorre os pixels da imagem
-        for (int y = 0; y < image.getHeight(); y++) {
-            for (int x = 0; x < image.getWidth(); x++) {
-                if (isBlackPixel(image, x, y)) {
-                    matrix.append("1");
-                } else {
-                    matrix.append("0");
-                }
-            }
-            matrix.append("\n");
-        }
-
-        // Exibe a matriz no console
-        System.out.println(matrix.toString());
-
-        return matrix.toString();
-
+        return verticalProjection;
     }
 
     /**
@@ -1637,17 +2279,17 @@ public class ImageLabChallenge {
         int height = maxY - minY + 1;
 
         // Cria uma nova imagem para o recorte
-        BufferedImage cropped = new BufferedImage(width, height, image.getType());
+        BufferedImage croppedImage = new BufferedImage(width, height, image.getType());
 
         // Percorre os pixels da região e copia para a nova imagem
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
                 int rgb = image.getRGB(minX + x, minY + y);
-                cropped.setRGB(x, y, rgb);
+                croppedImage.setRGB(x, y, rgb);
             }
         }
 
-        return cropped;
+        return croppedImage;
     }
 
     /**
@@ -1659,24 +2301,97 @@ public class ImageLabChallenge {
      * @return Imagem redimensionada
      */
     private BufferedImage resizeImage(BufferedImage image, int newWidth, int newHeight) {
+        // Dimensões da imagem a ser redimensionada
+        int width = image.getWidth();
+        int height = image.getHeight();
+
         // Cria uma nova imagem para o redimensionamento
-        BufferedImage resized = new BufferedImage(newWidth, newHeight, image.getType());
+        BufferedImage resizedImage = new BufferedImage(newWidth, newHeight, image.getType());
 
         // Percorre os pixels da região e copia para a nova imagem
         for (int y = 0; y < newHeight; y++) {
             for (int x = 0; x < newWidth; x++) {
-                int originalX = x * image.getWidth() / newWidth;
-                int originalY = y * image.getHeight() / newHeight;
+                int originalX = x * width / newWidth;
+                int originalY = y * height / newHeight;
                 int rgb = image.getRGB(originalX, originalY);
-                resized.setRGB(x, y, rgb);
+                resizedImage.setRGB(x, y, rgb);
             }
         }
 
-        return resized;
+        return resizedImage;
     }
 
     /***********************************************************************************************
-     * Funções gerais para cores
+     * Funções de geração de matriz
+     ***********************************************************************************************/
+    /**
+     * Gera a matriz de pixels da imagem em texto
+     *
+     * @param image Imagem a ser impressa
+     * @return Texto contendo a matriz
+     */
+    private String matrixBitToString(BufferedImage image) {
+        // Dimensões da imagem a ser adicionada no debug
+        int width = image.getWidth();
+        int height = image.getHeight();
+
+        // Matriz para impressão
+        StringBuilder matrix = new StringBuilder();
+
+        // Percorre os pixels da imagem
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                if (isBlackPixel(image, x, y))
+                    matrix.append("1");
+                else
+                    matrix.append("0");
+            }
+            matrix.append("\n");
+        }
+
+        // Exibe a matriz no console
+        System.out.println(matrix.toString());
+
+        return matrix.toString();
+    }
+
+    /**
+     * Gera a matriz de pixels da imagem em texto
+     *
+     * @param image Imagem a ser impressa
+     * @return Texto contendo a matriz
+     */
+    private String matrixColorToString(BufferedImage image) {
+        // Dimensões da imagem a ser adicionada no debug
+        int width = image.getWidth();
+        int height = image.getHeight();
+
+        // Matriz para impressão
+        StringBuilder matrix = new StringBuilder();
+
+        // Percorre os pixels da imagem
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                if (isRedPixel(image, x, y))
+                    matrix.append("R");
+                else if (isWhitePixel(image, x, y))
+                    matrix.append("W");
+                else if (isBlackPixel(image, x, y))
+                    matrix.append("B");
+                else
+                    matrix.append("?");
+            }
+            matrix.append("\n");
+        }
+
+        // Exibe a matriz no console
+        System.out.println(matrix.toString());
+
+        return matrix.toString();
+    }
+
+    /***********************************************************************************************
+     * Funções para cores
      ***********************************************************************************************/
     /**
      * Verifica se um pixel é vermelho
@@ -1687,7 +2402,7 @@ public class ImageLabChallenge {
      * @return True se o pixel é vermelho, false caso contrário
      */
     private boolean isRedPixel(BufferedImage image, int x, int y) {
-        return isPixelColor(image, x, y, RED);
+        return isPixelColor(image, x, y, ColorType.RED);
     }
 
     /**
@@ -1699,7 +2414,7 @@ public class ImageLabChallenge {
      * @return True se o pixel é branco, false caso contrário
      */
     private boolean isWhitePixel(BufferedImage image, int x, int y) {
-        return isPixelColor(image, x, y, WHITE);
+        return isPixelColor(image, x, y, ColorType.WHITE);
     }
 
     /**
@@ -1711,7 +2426,7 @@ public class ImageLabChallenge {
      * @return True se o pixel é preto, false caso contrário
      */
     private boolean isBlackPixel(BufferedImage image, int x, int y) {
-        return isPixelColor(image, x, y, BLACK);
+        return isPixelColor(image, x, y, ColorType.BLACK);
     }
 
     /**
@@ -1723,9 +2438,9 @@ public class ImageLabChallenge {
      * @param expectedColor Cor esperada para o pixel
      * @return True se o pixel possuir a cor informada, false caso contrário
      */
-    private boolean isPixelColor(BufferedImage image, int x, int y, String expectedColor) {
+    private boolean isPixelColor(BufferedImage image, int x, int y, ColorType expectedColor) {
         // Detecta a cor predominante no pixel
-        String color = detectColor(image, x, y);
+        ColorType color = detectColor(image, x, y);
 
         // Se o pixel não for da cor esperada
         if (!expectedColor.equals(color))
@@ -1742,7 +2457,7 @@ public class ImageLabChallenge {
      * @param y     Coordenada Y do pixel
      * @return String representando a cor detectada
      */
-    private String detectColor(BufferedImage image, int x, int y) {
+    private ColorType detectColor(BufferedImage image, int x, int y) {
         // Encontra os valores RGB do pixel
         int rgb = image.getRGB(x, y);
         int r = imageLabFunctions.getR(rgb);
@@ -1751,33 +2466,33 @@ public class ImageLabChallenge {
 
         // Cor vermelha
         if (r > 150 && g < 100 && b < 100)
-            return RED;
+            return ColorType.RED;
 
         // Cor verde
         if (g > 120 && r < 120 && b < 120)
-            return GREEN;
+            return ColorType.GREEN;
 
         // Cor azul
         if (b > 150 && r < 120 && g < 120)
-            return BLUE;
+            return ColorType.BLUE;
 
         // Cor amarela
         if (r > 150 && g > 150 && b < 120)
-            return YELLOW;
+            return ColorType.YELLOW;
 
         // Cor branca
         if (r > 240 && g > 240 && b > 240)
-            return WHITE;
+            return ColorType.WHITE;
 
         // Cor preta
         if (r < 100 && g < 100 && b < 100)
-            return BLACK;
+            return ColorType.BLACK;
 
         return null;
     }
 
     /***********************************************************************************************
-     * Classes gerais internas
+     * Classes internas
      ***********************************************************************************************/
     /**
      * Classe para armazenar dados de regiões da imagem
@@ -1799,6 +2514,32 @@ public class ImageLabChallenge {
     }
 
     /**
+     * Classe para armazenar os possíveis ponteiros do relógio
+     */
+    private static class ClockPoint {
+        double distance;
+        double angle;
+
+        ClockPoint(double distance, double angle) {
+            this.distance = distance;
+            this.angle = angle;
+        }
+    }
+
+    /**
+     * Classe para armazenar os dados de um ponteiro do relógio
+     */
+    private static class HandAngle {
+        int angle;
+        double maxDistance;
+
+        HandAngle(int angle, double maxDistance) {
+            this.angle = angle;
+            this.maxDistance = maxDistance;
+        }
+    }
+
+    /**
      * Classe para armazenar a pontuação de um caractere
      */
     private static class CharacterScore {
@@ -1808,6 +2549,19 @@ public class ImageLabChallenge {
         private CharacterScore(char character) {
             this.character = character;
             this.score = 0;
+        }
+    }
+
+    /**
+     * Classe para representar uma marcação no eixo Y de um gráfico
+     */
+    private static class AxisValue {
+        int value;
+        int y;
+
+        AxisValue(int value, int y) {
+            this.value = value;
+            this.y = y;
         }
     }
 }
