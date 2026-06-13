@@ -17,6 +17,7 @@ import java.awt.Color;
 import javax.swing.BorderFactory;
 
 import com.feevale.ui.border.RoundedBorder;
+import com.feevale.util.Constant;
 
 public class ImagePanel extends RoundedPanel {
     // Cor do painel
@@ -24,7 +25,7 @@ public class ImagePanel extends RoundedPanel {
     // Cor da borda
     private static final Color BORDER_COLOR = Color.DARK_GRAY;
     // Cor do título da borda
-    private static final Color TITLE_BORDER_COLOR = Color.WHITE;
+    private static final Color TITLE_BORDER_COLOR = Constant.FOREGROUND_COLOR;
 
     /**
      * Construtor do painel de imagem

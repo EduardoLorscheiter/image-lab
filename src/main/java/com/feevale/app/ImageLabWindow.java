@@ -57,20 +57,17 @@ public class ImageLabWindow extends JFrame {
     private static final int PANEL_MARGIN = 15;
     // Raio de arredondamento dos cantos dos painéis de imagem
     private static final int IMAGE_PANEL_RADIUS = 20;
+    // Altura do histórico
+    private static final int HISTORY_PANEL_HEIGHT = 180;
 
     // Cores para degradê
     private static final Color DEGRADE_1_COLOR = new Color(64, 64, 64);
     private static final Color DEGRADE_2_COLOR = new Color(32, 32, 32);
-    // Cor de texto
-    private static final Color FOREGROUND_COLOR = Color.WHITE;
     // Cores para a barra superior da janela
-    private static final Color WINDOW_BAR_FOREGROUND_COLOR = Color.WHITE;
+    private static final Color WINDOW_BAR_FOREGROUND_COLOR = Constant.FOREGROUND_COLOR;
     private static final Color WINDOW_BAR_BACKGROUND_COLOR = Color.BLACK;
     // Cor de fundo do painel de histórico
     private static final Color HISTORY_BACKGROUND_COLOR = new Color(40, 40, 40);
-    // Cores para as bordas das miniaturas do histórico
-    private static final Color THUMB_EXITED_COLOR = Color.GRAY;
-    private static final Color THUMB_ENTERED_COLOR = Color.WHITE;
 
     // Controlador das funções de manipulação de imagens
     private ImageLabController imageLabController;
@@ -371,6 +368,7 @@ public class ImageLabWindow extends JFrame {
         historyPanel.setBackground(HISTORY_BACKGROUND_COLOR);
 
         JScrollPane scrollPane = new JScrollPane(historyPanel);
+        scrollPane.setPreferredSize(new Dimension(0, HISTORY_PANEL_HEIGHT));
         scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS);
         scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
         scrollPane.setBorder(BorderFactory.createEmptyBorder(PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN));
@@ -503,7 +501,7 @@ public class ImageLabWindow extends JFrame {
             // Cria a miniatura da imagem para exibir no histórico
             Image scaledImage = image.getScaledInstance(THUMB_WIDTH, THUMB_HEIGHT, Image.SCALE_SMOOTH);
             JLabel thumbnail = new JLabel(new ImageIcon(scaledImage));
-            thumbnail.setBorder(createThumbBorder(THUMB_EXITED_COLOR));
+            thumbnail.setBorder(createThumbBorder(Constant.BORDER_NO_FOCUS_COLOR));
             thumbnail.setCursor(new Cursor(Cursor.HAND_CURSOR));
             thumbnail.setToolTipText(
                     "<html>" +
@@ -516,12 +514,12 @@ public class ImageLabWindow extends JFrame {
             thumbnail.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseEntered(MouseEvent e) {
-                    thumbnail.setBorder(createThumbBorder(THUMB_ENTERED_COLOR));
+                    thumbnail.setBorder(createThumbBorder(Constant.BORDER_WITH_FOCUS_COLOR));
                 }
 
                 @Override
                 public void mouseExited(MouseEvent e) {
-                    thumbnail.setBorder(createThumbBorder(THUMB_EXITED_COLOR));
+                    thumbnail.setBorder(createThumbBorder(Constant.BORDER_NO_FOCUS_COLOR));
                 }
 
                 @Override
@@ -606,7 +604,7 @@ public class ImageLabWindow extends JFrame {
     private JLabel createStyledLabel(String text, int fontSize) {
         JLabel label = new JLabel(text);
         label.setFont(new Font("SansSerif", Font.BOLD, fontSize));
-        label.setForeground(FOREGROUND_COLOR);
+        label.setForeground(Constant.FOREGROUND_COLOR);
         return label;
     }
 }

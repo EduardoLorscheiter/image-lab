@@ -130,7 +130,7 @@ public class ImageLabController {
         int height = baseImage.getHeight() * 10;
         int width = baseImage.getWidth() * 10;
 
-        InputDialog translateDialog = new InputDialog(menuName);
+        InputDialog translateDialog = new InputDialog(imageLabWindow, menuName);
         SliderField xSlider = translateDialog.addSliderField("Deslocamento X", -height, height, 0, SCALE_01);
         SliderField ySlider = translateDialog.addSliderField("Deslocamento Y", -width, width, 0, SCALE_01);
         ChangeListener preview = e -> {
@@ -159,7 +159,7 @@ public class ImageLabController {
     public void selectedRotateItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog rotateDialog = new InputDialog(menuName);
+        InputDialog rotateDialog = new InputDialog(imageLabWindow, menuName);
         SliderField angleSlider = rotateDialog.addSliderField("Ângulo", 0, 3600, 0, SCALE_01);
         ChangeListener preview = e -> {
             double angle = angleSlider.getDouble();
@@ -184,7 +184,7 @@ public class ImageLabController {
     public void selectedMirrorItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog mirrorDialog = new InputDialog(menuName);
+        InputDialog mirrorDialog = new InputDialog(imageLabWindow, menuName);
         String[] options = { "Horizontal", "Vertical" };
         JComboBox<String> mirror = mirrorDialog.addCombo("Espelhamento", options);
         ActionListener preview = e -> {
@@ -213,7 +213,7 @@ public class ImageLabController {
     public void selectedScaleItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog scaleDialog = new InputDialog(menuName);
+        InputDialog scaleDialog = new InputDialog(imageLabWindow, menuName);
         SliderField xSlider = scaleDialog.addSliderField("Fator de largura", 1, 500, 100, SCALE_001);
         SliderField ySlider = scaleDialog.addSliderField("Fator de altura", 1, 500, 100, SCALE_001);
         ChangeListener preview = e -> {
@@ -245,7 +245,7 @@ public class ImageLabController {
     public void selectedGrayscaleItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog grayscaleDialog = new InputDialog(menuName);
+        InputDialog grayscaleDialog = new InputDialog(imageLabWindow, menuName);
         String[] options = { "Média", "Ponderado (Sistema)", "Personalizado" };
         JComboBox<String> method = grayscaleDialog.addCombo("Método", options);
         SliderField rSlider = grayscaleDialog.addSliderField("Peso R", 0, 10000, 10000, SCALE_00001);
@@ -304,7 +304,7 @@ public class ImageLabController {
     public void selectedBrightnessItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog brightnessDialog = new InputDialog(menuName);
+        InputDialog brightnessDialog = new InputDialog(imageLabWindow, menuName);
         SliderField brightnessSlider = brightnessDialog.addSliderField("Brilho", -Constant.MAX_PIXEL_VALUE,
                 Constant.MAX_PIXEL_VALUE, Constant.MIN_PIXEL_VALUE, SCALE_1);
         ChangeListener preview = e -> {
@@ -330,7 +330,7 @@ public class ImageLabController {
     public void selectedContrastItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog contrastDialog = new InputDialog(menuName);
+        InputDialog contrastDialog = new InputDialog(imageLabWindow, menuName);
         SliderField contrastSlider = contrastDialog.addSliderField("Contraste", 0, 1000, 100, SCALE_001);
         ChangeListener preview = e -> {
             double contrast = contrastSlider.getDouble();
@@ -355,7 +355,7 @@ public class ImageLabController {
     public void selectedPassLowItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog passLowDialog = new InputDialog(menuName);
+        InputDialog passLowDialog = new InputDialog(imageLabWindow, menuName);
         String[] options = { "Média", "Moda", "Mediana", "Gaussiano" };
         JComboBox<String> filter = passLowDialog.addCombo("Filtro", options);
         ActionListener preview = e -> {
@@ -384,7 +384,7 @@ public class ImageLabController {
     public void selectedPassHighItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog passHighDialog = new InputDialog(menuName);
+        InputDialog passHighDialog = new InputDialog(imageLabWindow, menuName);
         String[] options = { "Roberts", "Sobel", "Kirsch", "Robinson", "Marr & Hildreth", "Canny" };
         JComboBox<String> filter = passHighDialog.addCombo("Filtro", options);
         SliderField thresholdSlider = passHighDialog.addSliderField("Limiar", Constant.MIN_PIXEL_VALUE,
@@ -425,7 +425,7 @@ public class ImageLabController {
     public void selectedThresholdItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog thresholdDialog = new InputDialog(menuName);
+        InputDialog thresholdDialog = new InputDialog(imageLabWindow, menuName);
         SliderField thresholdSlider = thresholdDialog.addSliderField("Limiar", Constant.MIN_PIXEL_VALUE,
                 Constant.MAX_PIXEL_VALUE, Constant.MID_PIXEL_VALUE, SCALE_1);
         ChangeListener preview = e -> {
@@ -454,7 +454,7 @@ public class ImageLabController {
     public void selectedDilationItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog dilationDialog = new InputDialog(menuName);
+        InputDialog dilationDialog = new InputDialog(imageLabWindow, menuName);
         String[] options = { "Dilatação" };
         JComboBox<String> dilation = dilationDialog.addCombo("Morfologia", options);
         ActionListener preview = e -> {
@@ -481,7 +481,7 @@ public class ImageLabController {
     public void selectedErosionItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog erosionDialog = new InputDialog(menuName);
+        InputDialog erosionDialog = new InputDialog(imageLabWindow, menuName);
         String[] options = { "Erosão" };
         JComboBox<String> erosion = erosionDialog.addCombo("Morfologia", options);
         ActionListener preview = e -> {
@@ -508,7 +508,7 @@ public class ImageLabController {
     public void selectedOpeningItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog openingDialog = new InputDialog(menuName);
+        InputDialog openingDialog = new InputDialog(imageLabWindow, menuName);
         String[] options = { "Abertura" };
         JComboBox<String> opening = openingDialog.addCombo("Morfologia", options);
         ActionListener preview = e -> {
@@ -535,7 +535,7 @@ public class ImageLabController {
     public void selectedClosingItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog closingDialog = new InputDialog(menuName);
+        InputDialog closingDialog = new InputDialog(imageLabWindow, menuName);
         String[] options = { "Fechamento" };
         JComboBox<String> closing = closingDialog.addCombo("Morfologia", options);
         ActionListener preview = e -> {
@@ -562,7 +562,7 @@ public class ImageLabController {
     public void selectedThinningItem(String menuName) {
         BufferedImage baseImage = transformedImage;
 
-        InputDialog thinningDialog = new InputDialog(menuName);
+        InputDialog thinningDialog = new InputDialog(imageLabWindow, menuName);
         String[] options = { "Holt", "Stentiford", "Zhang-Suen" };
         JComboBox<String> thinning = thinningDialog.addCombo("Afinamento", options);
         ActionListener previewOptions = e -> {

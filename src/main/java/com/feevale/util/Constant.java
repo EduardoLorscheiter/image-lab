@@ -11,6 +11,7 @@
 
 package com.feevale.util;
 
+import java.awt.Color;
 import java.awt.Image;
 
 import javax.swing.ImageIcon;
@@ -29,6 +30,16 @@ public class Constant {
     public static final int MID_PIXEL_VALUE = (int) Math.ceil(Constant.MAX_PIXEL_VALUE / 2.0);
     // Valor mínimo para pixels em imagens RGB
     public static final int MIN_PIXEL_VALUE = 0;
+
+    // Cor padrão para o plano de fundo
+    public static final Color BACKGROUND_COLOR = Color.DARK_GRAY;
+    // Cor padrão para o primeiro plano
+    public static final Color FOREGROUND_COLOR = Color.WHITE;
+
+    // Cor padrão para borda de objetos sem foco
+    public static final Color BORDER_NO_FOCUS_COLOR = Color.GRAY;
+    // Cor padrão para borda de objetos com foco
+    public static final Color BORDER_WITH_FOCUS_COLOR = FOREGROUND_COLOR;
 
     // Construtor privado para impedir instâncias diretas
     private Constant() {

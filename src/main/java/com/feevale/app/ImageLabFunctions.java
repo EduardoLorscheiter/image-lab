@@ -1145,7 +1145,7 @@ public class ImageLabFunctions {
                 if (angle < 0)
                     angle += 180;
 
-                double q = 255, r = 255;
+                double q = Constant.MAX_PIXEL_VALUE, r = Constant.MAX_PIXEL_VALUE;
 
                 // Se o ângulo for mais ou menos "Horizontal" (-); 0° ou 180°
                 if ((angle >= 0 && angle < 22.5) || (angle >= 157.5 && angle <= 180)) {

@@ -116,7 +116,7 @@ public class DebugBuilder {
      */
     public void show() {
         if (enabled) {
-            Message.showInfo(parent, " - Debug", builder.toString());
+            Message.showInfo(parent, "Debug", builder.toString());
         }
     }
 }

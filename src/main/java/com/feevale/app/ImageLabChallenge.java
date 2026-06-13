@@ -70,7 +70,7 @@ public class ImageLabChallenge {
     private static final int LARGE_PENALTY = -15;
 
     // Indica se deve exibir o "debug"
-    private static boolean showDebug = true;
+    private static final boolean showDebug = true;
 
     /**
      * Construtor da classe de funções do ImageLab
