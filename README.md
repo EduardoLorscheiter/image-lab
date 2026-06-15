@@ -7,3 +7,42 @@ O sistema oferece funcionalidades como transformações geométricas, aplicaçã
 Além disso, conta com um histórico de processamento, permitindo acompanhar cada etapa aplicada à imagem.
 
 **Autor:** Eduardo Lorscheiter
+
+---
+
+## Estrutura do projeto:
+```
+📂 image-lab/
+ │
+ ├── 📂images/
+ │
+ ├── 📂src/main/java/com/feevale/
+ │    ├── 📂app/
+ |    |    ├── 📄ImageLabAbout.java
+ |    |    ├── 📄ImageLabApp.java
+ |    |    ├── 📄ImageLabChallenge.java
+ |    |    ├── 📄ImageLabController.java
+ |    |    ├── 📄ImageLabFunctions.java
+ │    │    └── 📄ImageLabWindow.java
+ │    ├── 📂model/
+ │    │    └── 📄HistoryItem.java
+ │    ├── 📂ui/
+ │    |    ├── 📂border/
+ │    │    |    └── 📄RoundedBorder.java
+ │    |    ├── 📂dialog/
+ │    │    |    ├── 📄InputDialog.java
+ │    │    |    └── 📄SliderField.java
+ │    |    └── 📂panel/
+ │    │         ├── 📄GradientPanel.java
+ │    │         ├── 📄ImagePanel.java
+ │    │         └── 📄RoundedPanel.java
+ │    └── 📂util/
+ |         ├── 📄Constant.java
+ |         ├── 📄DebugBuilder.java
+ |         ├── 📄DialogUtils.java
+ |         ├── 📄Message.java
+ │         └── 📄NumericFilter.java
+ │
+ ├── 📄pom.xml
+ └── 📄README.md
+```
