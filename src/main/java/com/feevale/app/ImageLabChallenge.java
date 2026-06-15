@@ -68,6 +68,26 @@ public class ImageLabChallenge {
     // Valor padrão para o ângulo dos ponteiros do relógio
     private static final double DEFAULT_ANGLE = 0.0;
 
+    // Hora mínima e máxima
+    private static final int MIN_HOUR = 0;
+    private static final int MAX_HOUR = 12;
+    // Minuto mínimo e máximo
+    private static final int MIN_MINUTE = 0;
+    private static final int MAX_MINUTE = 60;
+    // Minutos entre marcas de hora
+    private static final int MINUTES_BETWEEN_HOUR_MARKS = 5;
+
+    // Circunferência completa
+    private static final int FULL_CIRCLE_DEGREES = 360;
+    // Meio círculo
+    private static final int HALF_CIRCLE_DEGREES = 180;
+    // Posição das 12 horas
+    private static final int TWELVE_O_CLOCK_ANGLE = 90;
+    // Graus entre horas consecutivas
+    private static final int DEGREES_PER_HOUR = 30;
+    // Graus entre minutos consecutivos
+    private static final int DEGREES_PER_MINUTE = 6;
+
     // Proporção máxima para ser o centro do relógio (55%)
     private static final double MAX_CLOCK_CENTER_RATIO = 0.55;
     // Proporção mínima para ser um octógono (55%)
@@ -92,7 +112,7 @@ public class ImageLabChallenge {
     private static final int LARGE_PENALTY = -15;
 
     // Indica se deve exibir o "debug"
-    private static final boolean SHOW_DEBUG = true;
+    private static final boolean SHOW_DEBUG = false;
 
     /**
      * Construtor da classe de funções do ImageLab
@@ -145,21 +165,16 @@ public class ImageLabChallenge {
 
         // Localiza os principais ângulos candidatos a ponteiros do relógio
         List<HandAngle> mainAngles = findMainAngles(candidatesClockHands, debug);
-        if (mainAngles.size() < 2)
+        if (mainAngles.isEmpty() || mainAngles.size() > 2)
             return "Não foi possível detectar os ponteiros!";
 
-        // Seleciona o ponteiro dos minutos e das horas
-        HandAngle minuteHand = selectMinuteHand(mainAngles, debug);
-        HandAngle hourHand = selectHourHand(mainAngles, debug);
-
-        // Encontra os minutos e as horas
-        int minutes = angleToMinutes(minuteHand.angle);
-        int hour = angleToHour(hourHand.angle, minutes);
+        // Encontra os minutos e as horas do relógio
+        ClockTime time = getTime(mainAngles, debug);
 
         // Exibe informações de debug
         debug.show();
 
-        return String.format("%02d:%02d", hour, minutes);
+        return String.format("%02d:%02d", time.hour, time.minutes);
     }
 
     /**
@@ -544,8 +559,42 @@ public class ImageLabChallenge {
 
         // Adiciona ao debug a quantidade de ângulos selecionados
         debug.appendLine("Ângulos principais = " + selectedAngles.size());
+        debug.separator();
 
         return selectedAngles;
+    }
+
+    /**
+     * Encontra o horário (minutos e horas) do relógio
+     * 
+     * @param angles Lista contendo os candidatos de ponteiros detectados
+     * @param debug  DebugBuilder para armazenar informações de debug
+     * @return Objeto ClockTime contendo o horário do relógio
+     */
+    private ClockTime getTime(List<HandAngle> angles, DebugBuilder debug) {
+        switch (angles.size()) {
+            case 1:
+                // Encontra os minutos e as horas
+                int minutes = angleToMinutes(angles.get(0).angle);
+                int hour = minutes / MINUTES_BETWEEN_HOUR_MARKS;
+
+                if (hour == MIN_HOUR)
+                    hour = MAX_HOUR;
+
+                return new ClockTime(hour, minutes);
+            case 2:
+                // Seleciona o ponteiro dos minutos e das horas
+                HandAngle minuteHand = selectMinuteHand(angles, debug);
+                HandAngle hourHand = selectHourHand(angles, debug);
+
+                // Encontra os minutos e as horas
+                minutes = angleToMinutes(minuteHand.angle);
+                hour = angleToHour(hourHand.angle, minutes);
+
+                return new ClockTime(hour, minutes);
+            default:
+                return new ClockTime(MIN_HOUR, MIN_MINUTE);
+        }
     }
 
     /**
@@ -600,15 +649,15 @@ public class ImageLabChallenge {
      */
     private int angleToMinutes(int angle) {
         // Melhor minuto encontrado
-        int bestMinutes = 0;
+        int bestMinutes = MIN_MINUTE;
 
         // Menor diferença angular encontrada
         int bestDiff = Integer.MAX_VALUE;
 
         // Percorre todas as posições válidas de minuto
-        for (int minute = 0; minute < 60; minute += 5) {
+        for (int minute = MIN_MINUTE; minute < MAX_MINUTE; minute += MINUTES_BETWEEN_HOUR_MARKS) {
             // Calcula o ângulo correspondente ao minuto atual
-            int minuteAngle = 90 - (minute * 6);
+            int minuteAngle = TWELVE_O_CLOCK_ANGLE - (minute * DEGREES_PER_MINUTE);
 
             // Ajusta ângulos negativos para o intervalo [0, 360]
             minuteAngle = normalizeAngle(minuteAngle);
@@ -617,8 +666,8 @@ public class ImageLabChallenge {
             int diff = Math.abs(minuteAngle - angle);
 
             // Considera a menor distância angular possível
-            if (diff > 180)
-                diff = 360 - diff;
+            if (diff > HALF_CIRCLE_DEGREES)
+                diff = FULL_CIRCLE_DEGREES - diff;
 
             // Atualiza o melhor minuto encontrado
             if (diff < bestDiff) {
@@ -639,25 +688,22 @@ public class ImageLabChallenge {
      */
     private int angleToHour(int angle, int minutes) {
         // Melhor hora encontrada
-        int bestHour = 12;
+        int bestHour = MAX_HOUR;
 
         // Menor diferença angular encontrada
         int bestDiff = Integer.MAX_VALUE;
 
         // Percorre todas as posições válidas de hora
-        for (int hour = 1; hour <= 12; hour++) {
-            // Calcula o ângulo correspondente a hora atual
-            int hourAngle = 90 - (hour % 12) * 30;
-
-            // Ajusta ângulos negativos para o intervalo [0, 360]
-            hourAngle = normalizeAngle(hourAngle);
+        for (int hour = 1; hour <= MAX_HOUR; hour++) {
+            // Converte uma hora para o ângulo correspondente em um relógio analógico
+            int hourAngle = hourToAngle(hour);
 
             // Calcula a diferença angular para o ângulo informado
             int diff = Math.abs(hourAngle - angle);
 
             // Considera a menor distância angular possível
-            if (diff > 180)
-                diff = 360 - diff;
+            if (diff > HALF_CIRCLE_DEGREES)
+                diff = FULL_CIRCLE_DEGREES - diff;
 
             // Atualiza a melhor hora encontrada
             if (diff < bestDiff) {
@@ -679,11 +725,11 @@ public class ImageLabChallenge {
      */
     private int resolveHour(int hourHandAngle, int hour, int minutes) {
         // Antes da metade da hora, mantém a hora encontrada
-        if (minutes < 30)
+        if (minutes < MAX_MINUTE / 2)
             return hour;
 
         // Determina a próxima hora
-        int nextHour = hour == 12 ? 1 : hour + 1;
+        int nextHour = hour == MAX_HOUR ? 1 : hour + 1;
 
         // Calcula a diferença angular para a hora atual
         int diffCurrentHour = angleDifference(hourHandAngle, hourToAngle(hour));
@@ -705,7 +751,7 @@ public class ImageLabChallenge {
         // Calcula a diferença absoluta entre os ângulos
         int diff = Math.abs(angleA - angleB);
 
-        return Math.min(diff, 360 - diff);
+        return Math.min(diff, FULL_CIRCLE_DEGREES - diff);
     }
 
     /**
@@ -716,7 +762,7 @@ public class ImageLabChallenge {
      */
     private int hourToAngle(int hour) {
         // Calcula o ângulo correspondente à hora
-        int angle = 90 - (hour % 12) * 30;
+        int angle = TWELVE_O_CLOCK_ANGLE - (hour % MAX_HOUR) * DEGREES_PER_HOUR;
 
         // Ajusta ângulos negativos para o intervalo [0, 360]
         angle = normalizeAngle(angle);
@@ -731,7 +777,7 @@ public class ImageLabChallenge {
      * @return Ângulo ajustado
      */
     private double normalizeAngle(double angle) {
-        return angle < 0 ? angle += 360 : angle;
+        return angle < 0 ? angle += FULL_CIRCLE_DEGREES : angle;
     }
 
     /**
@@ -741,7 +787,7 @@ public class ImageLabChallenge {
      * @return Ângulo ajustado
      */
     private int normalizeAngle(int angle) {
-        return angle < 0 ? angle += 360 : angle;
+        return angle < 0 ? angle += FULL_CIRCLE_DEGREES : angle;
     }
 
     /***********************************************************************************************
@@ -2568,6 +2614,19 @@ public class ImageLabChallenge {
         private HandAngle(int angle, double maxDistance) {
             this.angle = angle;
             this.maxDistance = maxDistance;
+        }
+    }
+
+    /**
+     * Classe para armazenar o horário de um relógio
+     */
+    private static class ClockTime {
+        int hour;
+        int minutes;
+
+        private ClockTime(int hour, int minutes) {
+            this.hour = hour;
+            this.minutes = minutes;
         }
     }
 
