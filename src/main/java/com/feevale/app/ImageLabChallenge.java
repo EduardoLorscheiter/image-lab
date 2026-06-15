@@ -13,10 +13,10 @@ package com.feevale.app;
 
 import java.awt.Point;
 import java.awt.image.BufferedImage;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
@@ -24,6 +24,7 @@ import java.util.Queue;
 import javax.swing.JFrame;
 
 import com.feevale.util.DebugBuilder;
+import com.feevale.util.Message;
 
 public class ImageLabChallenge {
     // Referência para a janela principal
@@ -49,18 +50,39 @@ public class ImageLabChallenge {
 
     // Tamanho mínimo do relógio
     private static final int MIN_CLOCK_SIZE = 100;
+    // Tamanho mínimo do objeto
+    private static final int MIN_OBJECT_SIZE = 20;
     // Tamanho mínimo do caractere
     private static final int MIN_CARACTERE_SIZE = 20;
-    // Tamanho mínimo de objeto
-    private static final int MIN_OBJECT_SIZE = 20;
     // Tamanho mínimo da placa
     private static final int MIN_SIGN_SIZE = 100;
+    // Tamanho mínimo da barra do gráfico
+    private static final int MIN_BAR_HEIGHT = 50;
 
     // Tamanho do raio de busca ao redor do centro do relógio
     private static final int HAND_CENTER_RADIUS = 20;
 
     // Distância para a busca de continuidade de pixels
     private static final int CONTINUITY_SEARCH_DISTANCE = 50;
+
+    // Valor padrão para o ângulo dos ponteiros do relógio
+    private static final double DEFAULT_ANGLE = 0.0;
+
+    // Proporção máxima para ser o centro do relógio (55%)
+    private static final double MAX_CLOCK_CENTER_RATIO = 0.55;
+    // Proporção mínima para ser um octógono (55%)
+    private static final double MIN_OCTAGON_RATIO = 0.55;
+    // Proporção mínima de vermelho para ser uma faixa diagonal vermelha (20%)
+    private static final double MIN_DIAGONAL_STRIPE_RATIO = 0.20;
+    // Proporção mínima de preto para ser uma linha vertical preta (40%)
+    private static final double MIN_VERTICAL_STRIPE_RATIO = 0.40;
+
+    // Proporção mínima de branco para ser uma placa de velocidade máxima (30%)
+    private static final double MIN_STOP_RED_RATIO = 0.30;
+    // Proporção mínima de branco para ser uma placa de velocidade máxima (55%)
+    private static final double MIN_SPEED_SIGN_WHITE_RATIO = 0.55;
+    // Proporção mínima de preto para ser uma placa de velocidade máxima (3%)
+    private static final double MIN_SPEED_SIGN_BLACK_RATIO = 0.03;
 
     // Pesos das características dos caracteres
     private static final int WEAK_WEIGHT = 5;
@@ -70,7 +92,7 @@ public class ImageLabChallenge {
     private static final int LARGE_PENALTY = -15;
 
     // Indica se deve exibir o "debug"
-    private static final boolean showDebug = true;
+    private static final boolean SHOW_DEBUG = true;
 
     /**
      * Construtor da classe de funções do ImageLab
@@ -106,7 +128,7 @@ public class ImageLabChallenge {
      */
     protected String challenge1(BufferedImage originalImage) {
         // Cria um DebugBuilder para armazenar informações de debug
-        DebugBuilder debug = new DebugBuilder(parent, showDebug);
+        DebugBuilder debug = new DebugBuilder(parent, SHOW_DEBUG);
 
         // Cria uma imagem com as características de outra imagem aplicando um threshold
         BufferedImage thresholdImage = createThresholdImage(originalImage, 220);
@@ -192,9 +214,9 @@ public class ImageLabChallenge {
 
         // Adiciona informações de debug sobre o relógio encontrado
         debug.append("Centro geométrico (x,y) = (");
-        debug.append((clock.minX + clock.maxX) / 2);
+        debug.append(clock.getCenterX());
         debug.append(",");
-        debug.append((clock.minY + clock.maxY) / 2);
+        debug.append(clock.getCenterY());
         debug.appendLine(")");
 
         return clock;
@@ -245,8 +267,8 @@ public class ImageLabChallenge {
      */
     private Point findCenterClockHands(BufferedImage image, ImageRegion clockRegion, DebugBuilder debug) {
         // Calcula o centro geométrico da região do relógio
-        int centerX = (clockRegion.minX + clockRegion.maxX) / 2;
-        int centerY = (clockRegion.minY + clockRegion.maxY) / 2;
+        int centerX = clockRegion.getCenterX();
+        int centerY = clockRegion.getCenterY();
 
         // Inicializa o melhor ponto encontrado como o centro geométrico
         Point bestPoint = new Point(centerX, centerY);
@@ -284,7 +306,7 @@ public class ImageLabChallenge {
         debug.append(",");
         debug.append(bestPoint.y);
         debug.appendLine(")");
-        debug.appendLine("Raio ≈ " + (clockRegion.maxX - clockRegion.minX) / 2);
+        debug.appendLine("Raio ≈ " + clockRegion.getWidth() / 2);
         debug.appendLine("clock.minX: " + clockRegion.minX);
         debug.appendLine("clock.maxX: " + clockRegion.maxX);
         debug.appendLine("clock.minY: " + clockRegion.minY);
@@ -379,7 +401,7 @@ public class ImageLabChallenge {
         List<ClockPoint> points = new ArrayList<>();
 
         // Calcula aproximadamente o raio do relógio
-        int radiusClock = (clockRegion.maxX - clockRegion.minX) / 2;
+        int radiusClock = clockRegion.getWidth() / 2;
 
         // Percorre toda a região delimitada do relógio
         for (int y = clockRegion.minY; y <= clockRegion.maxY; y++) {
@@ -404,7 +426,7 @@ public class ImageLabChallenge {
 
                 // Ignora pixels próximos da borda do relógio
                 // Obs.: Evita números e marcações das horas
-                if (distance > radiusClock * 0.55)
+                if (distance > radiusClock * MAX_CLOCK_CENTER_RATIO)
                     continue;
 
                 // Calcula o ângulo polar do ponto em relação ao centro
@@ -453,7 +475,7 @@ public class ImageLabChallenge {
             int angle = (int) Math.round(point.angle);
 
             // Obtém a maior distância já registrada para o ângulo
-            double current = angleMaxDistance.getOrDefault(angle, 0.0);
+            double current = angleMaxDistance.getOrDefault(angle, DEFAULT_ANGLE);
 
             // Mantém apenas o ponto mais distante daquele ângulo
             if (point.distance > current)
@@ -917,22 +939,8 @@ public class ImageLabChallenge {
      * @return Letra reconhecida
      */
     private char recognizeLetter(BufferedImage image) {
-        // Dimensões da imagem com a letra
-        int width = image.getWidth();
-        int height = image.getHeight();
-
-        // Conta o número de buracos na letra
-        int holes = countHolesCharacter(image);
-
-        // Calcula a quantidade de pixels de regiões importantes
-        int top = countBlackPixelsInRegion(image, 0, 0, width, 4);
-        int middle = countBlackPixelsInRegion(image, 0, height / 2 - 2, width, height / 2 + 2);
-        int bottom = countBlackPixelsInRegion(image, 0, height - 4, width, height);
-        int center = countBlackPixelsInRegion(image, width / 3, height / 3, (width / 3) * 2, (height / 3) * 2);
-
-        // Calcula a projeção (quantidade de pixels) de cada linha e coluna da imagem
-        int[] horizontal = getHorizontalProjection(image);
-        int[] vertical = getVerticalProjection(image);
+        // Extrai características da letra
+        CharacterFeatures letter = extractCharacterFeatures(image);
 
         // Scores por letra
         CharacterScore letA = new CharacterScore('A');
@@ -943,81 +951,84 @@ public class ImageLabChallenge {
         CharacterScore letY = new CharacterScore('Y');
         CharacterScore letZ = new CharacterScore('Z');
 
+        // Dimensões da imagem com a letra
+        int width = image.getWidth();
+
         // Letra A
-        if (holes == 1)
-            letA.score += STRONG_WEIGHT;
-        if (holes != 1)
-            letA.score += LARGE_PENALTY;
-        if (top < middle && middle < bottom)
-            letA.score += MEDIUM_WEIGHT;
-        if (horizontal[2] < horizontal[12])
-            letA.score += MEDIUM_WEIGHT;
+        if (letter.holes == 1)
+            letA.add(STRONG_WEIGHT);
+        if (letter.holes != 1)
+            letA.add(LARGE_PENALTY);
+        if (letter.top < letter.middle && letter.middle < letter.bottom)
+            letA.add(MEDIUM_WEIGHT);
+        if (letter.horizontal[2] < letter.horizontal[12])
+            letA.add(MEDIUM_WEIGHT);
 
         // Letra B
-        if (holes >= 2)
-            letB.score += STRONG_WEIGHT;
-        if (holes < 2)
-            letB.score += LARGE_PENALTY;
-        if (vertical[2] > vertical[width - 3])
-            letB.score += WEAK_WEIGHT;
+        if (letter.holes >= 2)
+            letB.add(STRONG_WEIGHT);
+        if (letter.holes < 2)
+            letB.add(LARGE_PENALTY);
+        if (letter.vertical[2] > letter.vertical[width - 3])
+            letB.add(WEAK_WEIGHT);
 
         // Letra C
-        if (holes == 0)
-            letC.score += MEDIUM_WEIGHT;
-        if (holes != 0)
-            letC.score += LARGE_PENALTY;
-        if (middle < top && middle < bottom)
-            letC.score += MEDIUM_WEIGHT;
-        if (center < 15)
-            letC.score += MEDIUM_WEIGHT;
-        if (vertical[2] > 12 && vertical[width - 2] <= 10)
-            letC.score += STRONG_WEIGHT;
+        if (letter.holes == 0)
+            letC.add(MEDIUM_WEIGHT);
+        if (letter.holes != 0)
+            letC.add(LARGE_PENALTY);
+        if (letter.middle < letter.top && letter.middle < letter.bottom)
+            letC.add(MEDIUM_WEIGHT);
+        if (letter.center < 15)
+            letC.add(MEDIUM_WEIGHT);
+        if (letter.vertical[2] > 12 && letter.vertical[width - 2] <= 10)
+            letC.add(STRONG_WEIGHT);
 
         // Letra M
-        if (holes == 0)
-            letM.score += MEDIUM_WEIGHT;
-        if (holes != 0)
-            letM.score += LARGE_PENALTY;
-        if (center > 30)
-            letM.score += STRONG_WEIGHT;
-        if (vertical[2] > 15 && vertical[width - 2] > 15)
-            letM.score += STRONG_WEIGHT;
+        if (letter.holes == 0)
+            letM.add(MEDIUM_WEIGHT);
+        if (letter.holes != 0)
+            letM.add(LARGE_PENALTY);
+        if (letter.center > 30)
+            letM.add(STRONG_WEIGHT);
+        if (letter.vertical[2] > 15 && letter.vertical[width - 2] > 15)
+            letM.add(STRONG_WEIGHT);
 
         // Letra X
-        if (holes == 0)
-            letX.score += MEDIUM_WEIGHT;
-        if (holes != 0)
-            letX.score += LARGE_PENALTY;
-        if (middle < top && middle < bottom)
-            letX.score += MEDIUM_WEIGHT;
-        if (center > 30)
-            letX.score += STRONG_WEIGHT;
-        if (horizontal[2] > horizontal[10] && horizontal[width - 2] > horizontal[10])
-            letX.score += MEDIUM_WEIGHT;
+        if (letter.holes == 0)
+            letX.add(MEDIUM_WEIGHT);
+        if (letter.holes != 0)
+            letX.add(LARGE_PENALTY);
+        if (letter.middle < letter.top && letter.middle < letter.bottom)
+            letX.add(MEDIUM_WEIGHT);
+        if (letter.center > 30)
+            letX.add(STRONG_WEIGHT);
+        if (letter.horizontal[2] > letter.horizontal[10] && letter.horizontal[width - 2] > letter.horizontal[10])
+            letX.add(MEDIUM_WEIGHT);
 
         // Letra Y
-        if (holes == 0)
-            letY.score += MEDIUM_WEIGHT;
-        if (holes != 0)
-            letY.score += LARGE_PENALTY;
-        if (center > 30)
-            letY.score += STRONG_WEIGHT;
-        if (horizontal[2] > horizontal[10] && horizontal[10] > horizontal[18])
-            letY.score += MEDIUM_WEIGHT;
-        if (vertical[width / 2] > 10)
-            letY.score += WEAK_WEIGHT;
+        if (letter.holes == 0)
+            letY.add(MEDIUM_WEIGHT);
+        if (letter.holes != 0)
+            letY.add(LARGE_PENALTY);
+        if (letter.center > 30)
+            letY.add(STRONG_WEIGHT);
+        if (letter.horizontal[2] > letter.horizontal[10] && letter.horizontal[10] > letter.horizontal[18])
+            letY.add(MEDIUM_WEIGHT);
+        if (letter.vertical[width / 2] > 10)
+            letY.add(WEAK_WEIGHT);
 
         // Letra Z
-        if (holes == 0)
-            letZ.score += MEDIUM_WEIGHT;
-        if (holes != 0)
-            letZ.score += LARGE_PENALTY;
-        if (middle < top && middle < bottom)
-            letZ.score += MEDIUM_WEIGHT;
-        if (center > 25 && center < 30)
-            letZ.score += MEDIUM_WEIGHT;
-        if (horizontal[1] > 15 && horizontal[10] < 10 && horizontal[18] > 15)
-            letZ.score += STRONG_WEIGHT;
+        if (letter.holes == 0)
+            letZ.add(MEDIUM_WEIGHT);
+        if (letter.holes != 0)
+            letZ.add(LARGE_PENALTY);
+        if (letter.middle < letter.top && letter.middle < letter.bottom)
+            letZ.add(MEDIUM_WEIGHT);
+        if (letter.center > 25 && letter.center < 30)
+            letZ.add(MEDIUM_WEIGHT);
+        if (letter.horizontal[1] > 15 && letter.horizontal[10] < 10 && letter.horizontal[18] > 15)
+            letZ.add(STRONG_WEIGHT);
 
         // Encontra a letra com o maior score
         CharacterScore best = letA;
@@ -1028,8 +1039,8 @@ public class ImageLabChallenge {
         }
 
         // Se exibe informações de debug
-        if (showDebug) {
-            DebugBuilder debug = new DebugBuilder(parent, showDebug);
+        if (SHOW_DEBUG) {
+            DebugBuilder debug = new DebugBuilder(parent, SHOW_DEBUG);
             debug.append(matrixBitToString(image));
             debug.separator();
             debug.appendLine("Score por letra:");
@@ -1040,14 +1051,14 @@ public class ImageLabChallenge {
             debug.appendLine("X: " + letX.score);
             debug.appendLine("Y: " + letY.score);
             debug.appendLine("Z: " + letZ.score);
-            debug.appendLine("Best Score: " + best.character + "-" + best.score);
+            debug.appendLine("Best Score: " + best.character + " (" + best.score + ")");
             debug.separator();
             debug.appendLine("Dados extraídos:");
-            debug.appendLine("Holes: " + holes);
-            debug.appendLine("Top: " + top);
-            debug.appendLine("Middle: " + middle);
-            debug.appendLine("Bottom: " + bottom);
-            debug.appendLine("Center: " + center);
+            debug.appendLine("Holes: " + letter.holes);
+            debug.appendLine("Top: " + letter.top);
+            debug.appendLine("Middle: " + letter.middle);
+            debug.appendLine("Bottom: " + letter.bottom);
+            debug.appendLine("Center: " + letter.center);
             debug.separator();
             debug.show();
         }
@@ -1165,8 +1176,8 @@ public class ImageLabChallenge {
         boolean verticalBlackLine = hasVerticalBlackLine(image);
 
         // Se exibe informações de debug
-        if (showDebug) {
-            DebugBuilder debug = new DebugBuilder(parent, showDebug);
+        if (SHOW_DEBUG) {
+            DebugBuilder debug = new DebugBuilder(parent, SHOW_DEBUG);
             debug.append(matrixColorToString(image));
             debug.separator();
             debug.append("Dados extraídos:\n");
@@ -1178,7 +1189,7 @@ public class ImageLabChallenge {
         }
 
         // Placa de "Pare"
-        if (octagon && isPareSign(image))
+        if (octagon && isStopSign(image))
             return "Pare";
 
         if (diagonal) {
@@ -1220,9 +1231,9 @@ public class ImageLabChallenge {
         double topRatio = (double) topRun / width;
         double bottomRatio = (double) bottomRun / width;
 
-        // Considera que é um octógono se o topo e a base da placa ocupar em mais de 55%
-        // das linhas próximas ao topo e à base da imagem
-        return topRatio > 0.55 && bottomRatio > 0.55;
+        // Considera que é um octógono se o topo e a base da placa ocupar um percentual
+        // considerável das linhas próximas ao topo e à base da imagem
+        return topRatio > MIN_OCTAGON_RATIO && bottomRatio > MIN_OCTAGON_RATIO;
     }
 
     /**
@@ -1330,8 +1341,8 @@ public class ImageLabChallenge {
         }
 
         // Considera que existe uma faixa diagonal se a maior sequência vermelha ocupar
-        // mais de 20% da altura da imagem
-        return maxConsecutiveRed > height * 0.20;
+        // um certo percentual da altura da imagem
+        return maxConsecutiveRed > height * MIN_DIAGONAL_STRIPE_RATIO;
     }
 
     /**
@@ -1369,9 +1380,9 @@ public class ImageLabChallenge {
                 maxBlackInColumn = black;
         }
 
-        // Considera que existe uma linha vertical se alguma coluna possuir mais de 40%
-        // da altura da imagem composta por pixels pretos
-        return maxBlackInColumn > height * 0.40;
+        // Considera que existe uma linha vertical se alguma coluna possuir um certo
+        // percentual da altura da imagem composta por pixels pretos
+        return maxBlackInColumn > height * MIN_VERTICAL_STRIPE_RATIO;
     }
 
     /**
@@ -1381,7 +1392,7 @@ public class ImageLabChallenge {
      * @return True se a placa se parece com uma placa de "Pare", false caso
      *         contrário
      */
-    private boolean isPareSign(BufferedImage image) {
+    private boolean isStopSign(BufferedImage image) {
         // Dimensões da imagem da placa
         int width = image.getWidth();
         int height = image.getHeight();
@@ -1407,7 +1418,7 @@ public class ImageLabChallenge {
 
         // Considera "Pare" se houver mais de 30% de vermelho e a placa não for
         // identificada como placa de "Velocidade máxima"
-        return redRatio > 0.30 && !isSpeedSign(image);
+        return redRatio > MIN_STOP_RED_RATIO && !isSpeedSign(image);
     }
 
     /**
@@ -1456,10 +1467,10 @@ public class ImageLabChallenge {
         double blackRatio = (double) black / total;
 
         // Considera placa de "Velocidade máxima" quando:
-        // - Há predominância de branco no centro (>55%)
-        // - Existe uma quantidade mínima de preto (>3%),
+        // - Há predominância de branco no centro
+        // - Existe uma quantidade mínima de preto,
         // correspondente aos números da placa
-        return whiteRatio > 0.55 && blackRatio > 0.03;
+        return whiteRatio > MIN_SPEED_SIGN_WHITE_RATIO && blackRatio > MIN_SPEED_SIGN_BLACK_RATIO;
     }
 
     /***********************************************************************************************
@@ -1482,7 +1493,7 @@ public class ImageLabChallenge {
      */
     protected String challenge5(BufferedImage originalImage) {
         // Cria um DebugBuilder para armazenar informações de debug
-        DebugBuilder debug = new DebugBuilder(parent, showDebug);
+        DebugBuilder debug = new DebugBuilder(parent, SHOW_DEBUG);
 
         // Extrai a região de todos os números da imagem
         List<ImageRegion> numbers = findNumbers(originalImage);
@@ -1530,8 +1541,8 @@ public class ImageLabChallenge {
         for (ImageRegion number : numbers) {
             debug.appendLine("X=" + number.minX +
                     " Y=" + number.minY +
-                    " W=" + (number.maxX - number.minX + 1) +
-                    " H=" + (number.maxY - number.minY + 1));
+                    " W=" + number.getWidth() +
+                    " H=" + number.getHeight());
         }
         debug.separator();
 
@@ -1575,12 +1586,17 @@ public class ImageLabChallenge {
                 // Concatena o dígito reconhecido ao número da linha
                 number.append(recognized);
 
-                avgY += (region.minY + region.maxY) / 2;
+                avgY += region.getCenterY();
             }
 
             avgY /= row.size();
 
-            int value = Integer.parseInt(number.toString());
+            int value = 0;
+            try {
+                value = Integer.parseInt(number.toString());
+            } catch (Exception e) {
+                Message.showError(parent, null, e.toString());
+            }
 
             axisValues.add(new AxisValue(value, avgY));
         }
@@ -1707,22 +1723,8 @@ public class ImageLabChallenge {
      * @return Número reconhecido
      */
     private char recognizeNumber(BufferedImage image) {
-        // Dimensões da imagem com o número
-        int width = image.getWidth();
-        int height = image.getHeight();
-
-        // Conta o número de buracos no número
-        int holes = countHolesCharacter(image);
-
-        // Calcula a quantidade de pixels de regiões importantes
-        int top = countBlackPixelsInRegion(image, 0, 0, width, 4);
-        int middle = countBlackPixelsInRegion(image, 0, height / 2 - 2, width, height / 2 + 2);
-        int bottom = countBlackPixelsInRegion(image, 0, height - 4, width, height);
-        int center = countBlackPixelsInRegion(image, width / 3, height / 3, (width / 3) * 2, (height / 3) * 2);
-
-        // Calcula a projeção (quantidade de pixels) de cada linha e coluna da imagem
-        int[] horizontal = getHorizontalProjection(image);
-        int[] vertical = getVerticalProjection(image);
+        // Extrai características do número
+        CharacterFeatures number = extractCharacterFeatures(image);
 
         // Scores por número
         CharacterScore num0 = new CharacterScore('0');
@@ -1731,57 +1733,60 @@ public class ImageLabChallenge {
         CharacterScore num5 = new CharacterScore('5');
         CharacterScore num7 = new CharacterScore('7');
 
+        // Dimensões da imagem com o número
+        int width = image.getWidth();
+
         // Número 0
-        if (holes == 1)
-            num0.score += STRONG_WEIGHT;
-        if (holes != 1)
-            num0.score += LARGE_PENALTY;
-        if (center == 0)
-            num0.score += STRONG_WEIGHT;
-        if (horizontal[2] > horizontal[10])
-            num0.score += MEDIUM_WEIGHT;
+        if (number.holes == 1)
+            num0.add(STRONG_WEIGHT);
+        if (number.holes != 1)
+            num0.add(LARGE_PENALTY);
+        if (number.center == 0)
+            num0.add(STRONG_WEIGHT);
+        if (number.horizontal[2] > number.horizontal[10])
+            num0.add(MEDIUM_WEIGHT);
 
         // Número 1
-        if (holes == 0)
-            num1.score += MEDIUM_WEIGHT;
-        if (holes != 0)
-            num1.score += LARGE_PENALTY;
-        if (middle < top && middle < bottom)
-            num1.score += MEDIUM_WEIGHT;
-        if (vertical[10] > 15 && vertical[12] > 15)
-            num1.score += MEDIUM_WEIGHT;
+        if (number.holes == 0)
+            num1.add(MEDIUM_WEIGHT);
+        if (number.holes != 0)
+            num1.add(LARGE_PENALTY);
+        if (number.middle < number.top && number.middle < number.bottom)
+            num1.add(MEDIUM_WEIGHT);
+        if (number.vertical[10] > 15 && number.vertical[12] > 15)
+            num1.add(MEDIUM_WEIGHT);
 
         // Número 2
-        if (holes == 0)
-            num2.score += MEDIUM_WEIGHT;
-        if (holes != 0)
-            num2.score += LARGE_PENALTY;
-        if (middle < top && middle < bottom)
-            num2.score += MEDIUM_WEIGHT;
-        if (center < 15)
-            num2.score += MEDIUM_WEIGHT;
+        if (number.holes == 0)
+            num2.add(MEDIUM_WEIGHT);
+        if (number.holes != 0)
+            num2.add(LARGE_PENALTY);
+        if (number.middle < number.top && number.middle < number.bottom)
+            num2.add(MEDIUM_WEIGHT);
+        if (number.center < 15)
+            num2.add(MEDIUM_WEIGHT);
 
         // Número 5
-        if (holes == 0)
-            num5.score += MEDIUM_WEIGHT;
-        if (holes != 0)
-            num5.score += LARGE_PENALTY;
-        if (top > 30 && middle > 30 && bottom > 30)
-            num5.score += STRONG_WEIGHT;
-        if (horizontal[2] < 5 && horizontal[width - 3] < 5)
-            num5.score += MEDIUM_WEIGHT;
+        if (number.holes == 0)
+            num5.add(MEDIUM_WEIGHT);
+        if (number.holes != 0)
+            num5.add(LARGE_PENALTY);
+        if (number.top > 30 && number.middle > 30 && number.bottom > 30)
+            num5.add(STRONG_WEIGHT);
+        if (number.horizontal[2] < 5 && number.horizontal[width - 3] < 5)
+            num5.add(MEDIUM_WEIGHT);
 
         // Número 7
-        if (holes == 0)
-            num7.score += MEDIUM_WEIGHT;
-        if (holes != 0)
-            num7.score += LARGE_PENALTY;
-        if (top > middle && top > bottom)
-            num7.score += MEDIUM_WEIGHT;
-        if (center < 10)
-            num7.score += MEDIUM_WEIGHT;
-        if (horizontal[0] == horizontal[1])
-            num7.score += STRONG_WEIGHT;
+        if (number.holes == 0)
+            num7.add(MEDIUM_WEIGHT);
+        if (number.holes != 0)
+            num7.add(LARGE_PENALTY);
+        if (number.top > number.middle && number.top > number.bottom)
+            num7.add(MEDIUM_WEIGHT);
+        if (number.center < 10)
+            num7.add(MEDIUM_WEIGHT);
+        if (number.horizontal[0] == number.horizontal[1])
+            num7.add(STRONG_WEIGHT);
 
         // Encontra o número com o maior score
         CharacterScore best = num0;
@@ -1792,8 +1797,8 @@ public class ImageLabChallenge {
         }
 
         // Se exibe informações de debug
-        if (showDebug) {
-            DebugBuilder debug = new DebugBuilder(parent, showDebug);
+        if (SHOW_DEBUG) {
+            DebugBuilder debug = new DebugBuilder(parent, SHOW_DEBUG);
             debug.append(matrixBitToString(image));
             debug.separator();
             debug.appendLine("Score por número:");
@@ -1802,14 +1807,14 @@ public class ImageLabChallenge {
             debug.appendLine("2: " + num2.score);
             debug.appendLine("5: " + num5.score);
             debug.appendLine("7: " + num7.score);
-            debug.appendLine("Best Score: " + best.character + "-" + best.score);
+            debug.appendLine("Best Score: " + best.character + " (" + best.score + ")");
             debug.separator();
             debug.appendLine("Dados extraídos:");
-            debug.appendLine("Holes: " + holes);
-            debug.appendLine("Top: " + top);
-            debug.appendLine("Middle: " + middle);
-            debug.appendLine("Bottom: " + bottom);
-            debug.appendLine("Center: " + center);
+            debug.appendLine("Holes: " + number.holes);
+            debug.appendLine("Top: " + number.top);
+            debug.appendLine("Middle: " + number.middle);
+            debug.appendLine("Bottom: " + number.bottom);
+            debug.appendLine("Center: " + number.center);
             debug.separator();
             debug.show();
         }
@@ -1864,7 +1869,7 @@ public class ImageLabChallenge {
                     continue;
 
                 // Se a região não for suficientemente alta, ignora a região (não é uma barra)
-                if (objectRegion.maxY - objectRegion.minY < 50)
+                if (objectRegion.getHeight() < MIN_BAR_HEIGHT)
                     continue;
 
                 bars.add(objectRegion);
@@ -1876,7 +1881,7 @@ public class ImageLabChallenge {
             debug.append("Barra:");
             debug.append(" top=" + bar.minY);
             debug.append(" bottom=" + bar.maxY);
-            debug.appendLine(" height=" + (bar.maxY - bar.minY));
+            debug.appendLine(" height=" + bar.getHeight());
         }
         debug.separator();
 
@@ -1895,11 +1900,8 @@ public class ImageLabChallenge {
 
         // Percorre todas as barras detectadas
         for (ImageRegion bar : bars) {
-            // Calcula a altura da barra atual
-            int height = bar.maxY - bar.minY;
-
             // Se for a primeira barra ou a barra possui altura superior à atual maior barra
-            if (tallest == null || height > (tallest.maxY - tallest.minY))
+            if (tallest == null || bar.getHeight() > tallest.getHeight())
                 tallest = bar;
         }
 
@@ -1918,11 +1920,8 @@ public class ImageLabChallenge {
 
         // Percorre todas as barras detectadas
         for (ImageRegion bar : bars) {
-            // Calcula a altura da barra atual
-            int height = bar.maxY - bar.minY;
-
             // Se for a primeira barra ou a barra possui altura inferior à atual menor barra
-            if (shortest == null || height < (shortest.maxY - shortest.minY))
+            if (shortest == null || bar.getHeight() < shortest.getHeight())
                 shortest = bar;
         }
 
@@ -1999,7 +1998,7 @@ public class ImageLabChallenge {
     private ImageRegion floodFillColor(BufferedImage image, boolean[][] visited, int startX, int startY,
             ColorType color) {
         // Fila do preenchimento
-        Queue<Point> queue = new LinkedList<>();
+        Queue<Point> queue = new ArrayDeque<>();
 
         // Adiciona o pixel inicial à fila
         queue.add(new Point(startX, startY));
@@ -2058,6 +2057,36 @@ public class ImageLabChallenge {
     }
 
     /**
+     * Extrai as características de um caractere
+     *
+     * @param image Imagem contendo o caractere
+     * @return Objeto contendo as características extraídas
+     */
+    private CharacterFeatures extractCharacterFeatures(BufferedImage image) {
+        // Características extraídas do caractere
+        CharacterFeatures character = new CharacterFeatures();
+
+        // Dimensões da imagem com o caractere
+        int width = image.getWidth();
+        int height = image.getHeight();
+
+        // Conta o número de buracos no caractere
+        character.holes = countHolesCharacter(image);
+
+        // Calcula a quantidade de pixels de regiões importantes
+        character.top = countBlackPixelsInRegion(image, 0, 0, width, 4);
+        character.middle = countBlackPixelsInRegion(image, 0, height / 2 - 2, width, height / 2 + 2);
+        character.bottom = countBlackPixelsInRegion(image, 0, height - 4, width, height);
+        character.center = countBlackPixelsInRegion(image, width / 3, height / 3, (width / 3) * 2, (height / 3) * 2);
+
+        // Calcula a projeção (quantidade de pixels) de cada linha e coluna da imagem
+        character.horizontal = getHorizontalProjection(image);
+        character.vertical = getVerticalProjection(image);
+
+        return character;
+    }
+
+    /**
      * Conta o número de buracos em um caractere
      * 
      * @param image Imagem contendo um caractere a ser analisada
@@ -2112,7 +2141,7 @@ public class ImageLabChallenge {
         int height = image.getHeight();
 
         // Fila do preenchimento
-        Queue<Point> queue = new LinkedList<>();
+        Queue<Point> queue = new ArrayDeque<>();
 
         // Adiciona o pixel inicial à fila
         queue.add(new Point(startX, startY));
@@ -2349,9 +2378,6 @@ public class ImageLabChallenge {
             matrix.append("\n");
         }
 
-        // Exibe a matriz no console
-        System.out.println(matrix.toString());
-
         return matrix.toString();
     }
 
@@ -2383,9 +2409,6 @@ public class ImageLabChallenge {
             }
             matrix.append("\n");
         }
-
-        // Exibe a matriz no console
-        System.out.println(matrix.toString());
 
         return matrix.toString();
     }
@@ -2439,14 +2462,7 @@ public class ImageLabChallenge {
      * @return True se o pixel possuir a cor informada, false caso contrário
      */
     private boolean isPixelColor(BufferedImage image, int x, int y, ColorType expectedColor) {
-        // Detecta a cor predominante no pixel
-        ColorType color = detectColor(image, x, y);
-
-        // Se o pixel não for da cor esperada
-        if (!expectedColor.equals(color))
-            return false;
-
-        return true;
+        return expectedColor == detectColor(image, x, y);
     }
 
     /**
@@ -2511,6 +2527,22 @@ public class ImageLabChallenge {
             this.maxY = maxY;
             this.size = size;
         }
+
+        private int getWidth() {
+            return maxX - minX + 1;
+        }
+
+        private int getHeight() {
+            return maxY - minY + 1;
+        }
+
+        private int getCenterX() {
+            return (minX + maxX) / 2;
+        }
+
+        private int getCenterY() {
+            return (minY + maxY) / 2;
+        }
     }
 
     /**
@@ -2520,7 +2552,7 @@ public class ImageLabChallenge {
         double distance;
         double angle;
 
-        ClockPoint(double distance, double angle) {
+        private ClockPoint(double distance, double angle) {
             this.distance = distance;
             this.angle = angle;
         }
@@ -2533,9 +2565,28 @@ public class ImageLabChallenge {
         int angle;
         double maxDistance;
 
-        HandAngle(int angle, double maxDistance) {
+        private HandAngle(int angle, double maxDistance) {
             this.angle = angle;
             this.maxDistance = maxDistance;
+        }
+    }
+
+    /**
+     * Classe para armazenar as características extraídas de um caractere
+     */
+    private static class CharacterFeatures {
+        int holes;
+
+        int top;
+        int middle;
+        int bottom;
+        int center;
+
+        int[] horizontal;
+        int[] vertical;
+
+        private CharacterFeatures() {
+
         }
     }
 
@@ -2550,6 +2601,10 @@ public class ImageLabChallenge {
             this.character = character;
             this.score = 0;
         }
+
+        private void add(int value) {
+            score += value;
+        }
     }
 
     /**
@@ -2559,7 +2614,7 @@ public class ImageLabChallenge {
         int value;
         int y;
 
-        AxisValue(int value, int y) {
+        private AxisValue(int value, int y) {
             this.value = value;
             this.y = y;
         }

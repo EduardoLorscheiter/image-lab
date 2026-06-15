@@ -104,7 +104,7 @@ public class ImageLabFunctions {
                 File file = fileChooser.getSelectedFile();
                 return ImageIO.read(file);
             } catch (IOException e) {
-                Message.showInfo(parent, null, "Erro ao abrir imagem.");
+                Message.showError(parent, null, "Erro ao abrir imagem!\n\nDetalhes:\n" + e);
             }
         }
 
@@ -140,8 +140,7 @@ public class ImageLabFunctions {
                 Message.showInfo(parent, null, "Imagem salva com sucesso!");
                 return true;
             } catch (IOException e) {
-                Message.showInfo(parent, null, "Erro ao salvar imagem.");
-                e.printStackTrace();
+                Message.showError(parent, null, "Erro ao salvar imagem!\n\nDetalhes:\n" + e);
                 return false;
             }
         }
@@ -1853,7 +1852,7 @@ public class ImageLabFunctions {
      */
     private boolean isImageValid(BufferedImage image) {
         if (image == null) {
-            Message.showInfo(parent, null, "Nenhuma imagem carregada.");
+            Message.showWarning(parent, null, "Nenhuma imagem carregada.");
             return false;
         }
 
